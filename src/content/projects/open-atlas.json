@@ -1,0 +1,9 @@
+{
+  "title": "Open Atlas",
+  "year": 2026,
+  "category": "Open Source",
+  "href": "#",
+  "description": "An open dataset explorer for city boundaries with an accessible map UI.",
+  "colors": ["#8ce99a", "#2f9e44"],
+  "order": 1
+}

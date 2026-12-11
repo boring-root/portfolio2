@@ -1,0 +1,9 @@
+{
+  "title": "Northwind Dashboard",
+  "year": 2026,
+  "category": "Web App",
+  "href": "#",
+  "description": "A data-dense analytics dashboard built with a component-driven design system.",
+  "colors": ["#6ea8fe", "#3b5bdb"],
+  "order": 0
+}

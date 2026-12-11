@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
 import { site } from '../data/site';
-import { posts, sortPosts } from '../data/writing';
+import { sortPosts, postHref } from '../lib/content';
 
 const escape = (s: string) =>
   s
@@ -9,16 +10,17 @@ const escape = (s: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-export const GET: APIRoute = () => {
-  const items = sortPosts(posts)
+export const GET: APIRoute = async () => {
+  const posts = sortPosts(await getCollection('writing'));
+  const items = posts
     .map(
       (post) => `
     <item>
-      <title>${escape(post.title)}</title>
-      <link>${new URL(`/writing/${post.slug}/`, site.url).href}</link>
-      <guid>${new URL(`/writing/${post.slug}/`, site.url).href}</guid>
-      <pubDate>${new Date(post.date).toUTCString()}</pubDate>
-      <description>${escape(post.excerpt)}</description>
+      <title>${escape(post.data.title)}</title>
+      <link>${new URL(`${postHref(post)}/`, site.url).href}</link>
+      <guid>${new URL(`${postHref(post)}/`, site.url).href}</guid>
+      <pubDate>${post.data.date.toUTCString()}</pubDate>
+      <description>${escape(post.data.excerpt)}</description>
     </item>`
     )
     .join('');

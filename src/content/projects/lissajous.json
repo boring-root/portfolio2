@@ -1,0 +1,9 @@
+{
+  "title": "Lissajous",
+  "year": 2025,
+  "category": "Tool",
+  "href": "#",
+  "description": "A tiny generative art toy for exploring parametric curves in the browser.",
+  "colors": ["#e599f7", "#9c36b5"],
+  "order": 3
+}

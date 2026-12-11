@@ -75,7 +75,8 @@ All content is **placeholder** and meant to be replaced. See
 - Draggable sticker easter egg with a "shoo" button.
 - Sticky, blurred header with active-link state (`aria-current="page"`).
 - Footer with navigation, social icons, a demo subscribe form, and a banner line.
-- RSS 2.0 feed generated from the writing data file.
+- RSS 2.0 feed generated from the writing collection.
+- Optional Git-based admin at `/admin/` (Sveltia CMS) for projects, posts, and uploads.
 - Custom SVG favicon.
 
 ### Commit Runner (hero game)
@@ -101,11 +102,14 @@ All content is **placeholder** and meant to be replaced. See
 | Styling | Hand-written CSS with custom-property design tokens; scoped component styles |
 | Game rendering | Canvas 2D + `requestAnimationFrame` (no libraries) |
 | Icons | Inline SVG (`src/components/Icon.astro`) |
+| Content | Astro Content Collections (`glob` loader + Zod) for projects and writing |
+| Admin UI | Sveltia CMS, loaded from a CDN at `/admin/` (not an npm dependency) |
 | Build output | Fully static HTML/CSS/JS in `dist/` |
 | Runtime dependencies | Only `astro` |
 
 There are **no** UI frameworks, CSS frameworks, icon packages, or game engines. The only
-dependency in `package.json` is Astro.
+dependency in `package.json` is Astro; the admin UI is a static HTML page that loads the
+Sveltia CMS script from unpkg at runtime.
 
 > Note: `package.json` currently declares `"astro": "latest"`, so a fresh `npm install`
 > may pull a newer Astro than `7.4.14`. The project was built and verified against
@@ -159,8 +163,9 @@ npm run build
 npm run preview
 ```
 
-To edit your details, open `src/data/site.ts` first (name, role, email, socials, nav), then
-`src/data/projects.ts` and `src/data/writing.ts`. See
+To edit your details, open `src/data/site.ts` first (name, role, email, socials, nav).
+Projects live in `src/content/projects/` and posts in `src/content/writing/`; you can edit
+those files directly or use the admin UI at `http://localhost:4321/admin/`. See
 [Content management](#11-content-management).
 
 ---
@@ -187,6 +192,11 @@ Changed the default port? Pass Astro flags, e.g. `npm run dev -- --port 4322`.
 ```text
 portfolio2/
 ├── public/
+│   ├── admin/
+│   │   ├── index.html              # Sveltia CMS shell (noindex)
+│   │   └── config.yml              # CMS backend, media folder, collections
+│   ├── images/
+│   │   └── uploads/                # Images uploaded through the CMS (committed)
 │   └── favicon.svg                 # Static, copied to dist/ as-is
 ├── scripts/
 │   └── check-docs.mjs              # README anchor/path/code-fence validator
@@ -199,14 +209,18 @@ portfolio2/
 │   │   ├── Icon.astro              # Inline SVG icon set
 │   │   ├── Stickers.astro          # Draggable sticker easter egg + "shoo"
 │   │   └── ThemeToggle.astro       # Light/dark toggle + ripple transition
+│   ├── content/
+│   │   ├── projects/               # One JSON file per project
+│   │   └── writing/                # One Markdown file per post
+│   ├── content.config.ts           # Collections + Zod schemas
 │   ├── data/
-│   │   ├── projects.ts             # Project entries (typed)
-│   │   ├── site.ts                 # Site identity, nav, socials
-│   │   └── writing.ts              # Post entries + helpers
+│   │   └── site.ts                 # Site identity, nav, socials
 │   ├── games/
 │   │   └── commit-runner.ts        # Canvas game engine (typed)
 │   ├── layouts/
 │   │   └── Base.astro              # HTML shell, head/meta, boot script
+│   ├── lib/
+│   │   └── content.ts              # Sorting, post URL, reading-time helpers
 │   ├── pages/
 │   │   ├── 404.astro               # Not-found page
 │   │   ├── about.astro             # About page
@@ -290,6 +304,12 @@ pnpm-debug.log*
 
 - `public/favicon.svg` — a small dark rounded square with a gold star; referenced from
   `Base.astro` as `/favicon.svg`. Files here are served from the site root.
+- `public/admin/index.html` — static admin shell; loads the Sveltia CMS script from unpkg
+  and sets `noindex, nofollow`. Served at `/admin/`, outside Astro's page pipeline.
+- `public/admin/config.yml` — Sveltia configuration: GitHub backend, branch, media folder,
+  and the `projects`/`writing` collections that mirror `src/content.config.ts`.
+- `public/images/uploads/` — destination for images uploaded in the CMS. Kept in Git with a
+  `.gitkeep`; uploaded files are committed to the repository.
 
 ---
 
@@ -305,7 +325,8 @@ Astro maps files in `src/pages/` to routes.
 | `/writing/` | `src/pages/writing/index.astro` | All posts, dot-leader list. |
 | `/writing/<slug>/` | `src/pages/writing/[slug].astro` | A single post (generated via `getStaticPaths`). |
 | `/404` (→ `404.html`) | `src/pages/404.astro` | Not-found page. |
-| `/rss.xml` | `src/pages/rss.xml.ts` | RSS 2.0 XML built from the posts data. |
+| `/rss.xml` | `src/pages/rss.xml.ts` | RSS 2.0 XML built from the `writing` collection. |
+| `/admin/` | `public/admin/index.html` | Sveltia CMS admin UI (`noindex`; not linked from the site). |
 
 Because `build.format` is `directory`, each page builds to `<route>/index.html`, and the
 404 builds to `404.html`.
@@ -315,15 +336,17 @@ Because `build.format` is `directory`, each page builds to `<route>/index.html`,
 - A visually-hidden `<h1>` holds the hero statement (kept for semantics/SEO because the
   visible hero is the game).
 - `<CommitRunner label={...} />` renders the game panel.
-- Two sections reuse `<DotList>`: the first 6 projects (with `preview`) and the latest 4
-  posts.
+- Two sections reuse `<DotList>`: the first 6 projects by `order` (with `preview`) and the
+  latest 4 posts by date.
 
 ### Post page (`src/pages/writing/[slug].astro`)
 
-- `getStaticPaths()` maps every post in `writing.ts` to `{ params: { slug } }`.
+- `getStaticPaths()` maps every entry in the `writing` collection to
+  `{ params: { slug: post.id } }`, so the Markdown filename is the URL slug.
 - Renders the post title, category, formatted date, and an estimated read time
-  (`words / 200`, minimum 1 minute).
-- Injects the post body with `set:html={post.body}` inside a `.prose` container.
+  (`words / 200`, minimum 1 minute) via `readingTime()` from `src/lib/content.ts`.
+- Renders the Markdown body with Astro's `render()` + `<Content />` inside a `.prose`
+  container (no raw HTML injection).
 - Includes a "Back to writing" footer link.
 
 ---
@@ -509,8 +532,9 @@ The hero game panel and HUD. See the full [engine deep dive](#14-commit-runner-d
 
 ## 11. Content management
 
-All content lives in three typed data files under `src/data/`. There is no CMS and no
-Astro content-collections setup.
+Site identity lives in a typed data file, while projects and posts are Astro Content
+Collections defined in `src/content.config.ts`. An optional Sveltia CMS at `/admin/` edits
+the same files and commits them to Git.
 
 ### `src/data/site.ts`
 
@@ -552,65 +576,88 @@ To change social links or add a platform, edit `socials`. Supported icon keys ar
 to `github`, `linkedin`, `mail`, `rss` (see `Icon.astro`); adding a new platform requires a
 new icon path.
 
-### `src/data/projects.ts`
+### Projects (`src/content/projects/`)
 
-Exports the `Project` interface and a `projects` array.
+One JSON file per project, validated by the `projects` collection in
+`src/content.config.ts`:
 
 ```ts
-interface Project {
+{
   title: string;
   year: number;
   category: string;
-  href: string;
+  href: string;              // "#" for a placeholder, or a full URL
   description: string;
-  colors: [string, string];  // gradient start/end for the hover preview
+  colors: [string, string];  // exactly two hex colors for the hover preview
+  order: number;             // lower numbers appear first
 }
 ```
 
-Current placeholders (title · year · category · gradient):
+The eight placeholder projects are `northwind-dashboard.json`, `open-atlas.json`,
+`monospace.json`, `lissajous.json`, `retro-grade.json`, `photogrid.json`,
+`field-notes.json`, and `hello-world.json`, with `order` 0–7 (the order shown in the UI).
+The home page shows the first 6 by `order`; `/projects/` shows all. `colors` drives only
+the hover-preview gradient.
 
-- Northwind Dashboard · 2026 · Web App · `#6ea8fe`→`#3b5bdb`
-- Open Atlas · 2026 · Open Source · `#8ce99a`→`#2f9e44`
-- Monospace · 2025 · Site · `#ffd43b`→`#f08c00`
-- Lissajous · 2025 · Tool · `#e599f7`→`#9c36b5`
-- Retro Grade · 2024 · Design System · `#ffa94d`→`#d9480f`
-- Photogrid · 2024 · Template · `#74c0fc`→`#1971c2`
-- Field Notes · 2023 · Writing · `#63e6be`→`#0ca678`
-- Hello World · 2022 · Experiment · `#ff8787`→`#c92a2a`
+**Adding a project:** add a JSON file here with a unique slug filename and set `order`.
+The pages read the collection at build time; no page file is needed.
 
-**Adding a project:** append an object to the array. The home page shows the first 6; the
-`/projects/` page shows all. `colors` drives only the hover preview gradient.
+### Writing (`src/content/writing/`)
 
-**Changing how many show on home:** edit `projects.slice(0, 6)` in `src/pages/index.astro`.
+One Markdown file per post. The filename (without `.md`) is the URL slug. The `writing`
+collection validates YAML frontmatter:
 
-### `src/data/writing.ts`
+```yaml
+---
+title: string
+date: YYYY-MM-DD      # parsed into a Date; drives sorting, display, and RSS
+category: string
+excerpt: string       # meta description + RSS
+---
+```
 
-Exports the `Post` interface, the `posts` array, and two helpers.
+The Markdown body is rendered at build time with Astro's `render()` helper (no raw HTML
+injection). The current placeholders are `building-slowly.md`,
+`design-outside-the-computer.md`, `accessible-by-default.md`, and
+`the-joy-of-view-source.md`, preserving the original URLs.
+
+**Adding a post:** add a Markdown file here. Its page is generated automatically by
+`getStaticPaths()` in `src/pages/writing/[slug].astro`; no route file is needed.
+
+### Content helpers (`src/lib/content.ts`)
+
+Small typed helpers shared by pages and RSS:
 
 ```ts
-interface Post {
-  slug: string;      // becomes /writing/<slug>/
-  title: string;
-  date: string;      // 'YYYY-MM-DD'
-  category: string;
-  excerpt: string;   // used in meta description and RSS
-  body: string;      // HTML string rendered with set:html
-}
-
-function getPost(slug: string): Post | undefined;
-function sortPosts(list?: Post[]): Post[]; // newest first
+sortProjects(list)  // ascending `order`
+sortPosts(list)     // newest date first
+postHref(post)      // `/writing/<id>`
+readingTime(body)   // words / 200, minimum 1 minute
 ```
 
-Notes:
+### Admin UI and Sveltia CMS
 
-- `body` is a **string of HTML** (paragraphs, `<h2>`, etc.), injected with `set:html`.
-  Treat it as trusted content — do not inject untrusted input.
-- The home page shows the latest 4 posts; `/writing/` shows all; each post gets a page.
-- Dates are compared lexicographically for sorting, so keep the `YYYY-MM-DD` format.
-- The RSS endpoint and post pages read from this file at build time.
+`/admin/` is an optional Git-based editor. It is plain static files, not an Astro route:
 
-**Adding a post:** append a `Post` object. Its page is generated automatically by
-`getStaticPaths()` in `src/pages/writing/[slug].astro`; no route file is needed.
+- `public/admin/index.html` loads
+  `https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js` (unversioned CDN URL; the site has
+  no npm dependency on the CMS).
+- `public/admin/config.yml` defines a GitHub backend, `branch: main`, media uploads, and
+  two collections whose fields match the Zod schemas:
+  - **Projects** → `src/content/projects`, JSON, with title, order, year, category, href,
+    description, and exactly two preview colors.
+  - **Writing** → `src/content/writing`, Markdown with YAML frontmatter (title, date,
+    category, excerpt) plus a Markdown body field.
+- Uploads go to `public/images/uploads` and are served from `/images/uploads/`. The files
+  are committed with the content, so they live in Git.
+- **Local editing:** run `npm run dev`, open `http://localhost:4321/admin/` in a
+  Chromium-based browser, and choose the local repository option. Sveltia uses the File
+  System Access API to write directly to the files on disk (the repo must be initialized
+  with Git).
+- **Production editing:** requires the GitHub repo and OAuth setup described in
+  [Deployment](#18-deployment). Saves commit directly to `main`; with a Git-connected host,
+  each commit triggers a rebuild. There is no draft/editorial workflow.
+- The admin is intentionally unlinked from the public site and marked `noindex`.
 
 ### Social / meta images
 
@@ -1124,6 +1171,28 @@ npm run preview    # optional local production preview
 - Build command: `npm run build`
 - Publish directory: `dist`
 - Ensure the build image uses Node `>= 22.23.4` (set `NODE_VERSION` env or a `.nvmrc`).
+- Connect the site through Netlify's **Git integration** (not a manual/drop deploy) if you
+  want CMS commits to trigger rebuilds.
+
+#### Sveltia CMS authentication (Netlify)
+
+The `/admin/` CMS commits to GitHub through GitHub OAuth. Netlify can supply that OAuth
+handshake, so no separate auth server is needed:
+
+1. Push the repository to GitHub and connect it to Netlify via Git integration.
+2. In Netlify, install Netlify's GitHub OAuth provider (under the site's
+   **Access & security / OAuth** settings; the exact label varies), authorizing the
+   Netlify OAuth app for the repo's owner.
+3. Set `backend.repo` in `public/admin/config.yml` to `owner/repo`. The committed value is
+   the placeholder `your-github-username/your-repo`, so editing will fail until it is
+   replaced. Keep `branch: main` unless your default branch differs.
+4. Deploy, open `https://<your-site>/admin/`, and sign in with GitHub. CMS saves are
+   direct commits to `main`, which the Git-connected Netlify site rebuilds automatically.
+
+The CMS is not configured in this repository yet: there is no GitHub remote, no OAuth
+provider, and the repo value is a placeholder. Setup is deferred until the site is
+deployed. For local editing you do not need OAuth (see
+[Admin UI and Sveltia CMS](#admin-ui-and-sveltia-cms)).
 
 ### Vercel
 
@@ -1217,7 +1286,13 @@ Functional gaps:
 - Subscribe form is front-end only (no backend).
 - No sitemap, `robots.txt`, or Open Graph image.
 - No search, tags/filtering, or pagination.
-- No content collections or Markdown pipeline (posts are HTML strings).
+- The `/admin/` CMS cannot save until `backend.repo` is set to a real GitHub repo and
+  Netlify's GitHub OAuth provider is installed; the committed value is a placeholder.
+- The admin loads Sveltia from an unpinned unpkg CDN URL, so it needs network access and
+  can change without a repo commit.
+- Local admin editing requires a Chromium-based browser (File System Access API).
+- CMS uploads are committed to `public/images/uploads`, so the Git repo grows with media.
+- The CMS commits directly to `main`; there are no drafts, previews, or review workflow.
 - No sound, pause menu, settings, or online leaderboard in the game.
 - Reduced motion disables game scoring (static demo).
 - Sticker easter egg and hover previews are desktop/mouse-only; touch users do not get them.
@@ -1234,7 +1309,7 @@ Maintenance:
 Possible next steps:
 
 - Add `@astrojs/sitemap`, `robots.txt`, and an OG image.
-- Move writing projects to Astro Content Collections / MDX.
+- Deploy, then finish the GitHub + Netlify OAuth setup so `/admin/` can save in production.
 - Add a real newsletter backend and a contact form.
 - Pin Astro and Node versions; add CI.
 - Add sound toggle, pause menu, and a leaderboard to the game.

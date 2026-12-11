@@ -1,14 +1,15 @@
 ---
 import Base from '../../layouts/Base.astro';
 import DotList, { type DotEntry } from '../../components/DotList.astro';
-import { posts, sortPosts } from '../../data/writing';
+import { getCollection } from 'astro:content';
+import { sortPosts, postHref } from '../../lib/content';
 
-const sorted = sortPosts(posts);
+const sorted = sortPosts(await getCollection('writing'));
 const entries: DotEntry[] = sorted.map((p) => ({
-  title: p.title,
-  meta: p.date.slice(0, 4),
-  category: p.category,
-  href: `/writing/${p.slug}`,
+  title: p.data.title,
+  meta: String(p.data.date.getFullYear()),
+  category: p.data.category,
+  href: postHref(p),
 }));
 ---
 

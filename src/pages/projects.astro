@@ -1,15 +1,18 @@
 ---
 import Base from '../layouts/Base.astro';
 import DotList, { type DotEntry } from '../components/DotList.astro';
-import { projects } from '../data/projects';
+import { getCollection } from 'astro:content';
+import { sortProjects } from '../lib/content';
+
+const projects = sortProjects(await getCollection('projects'));
 
 const entries: DotEntry[] = projects.map((p) => ({
-  title: p.title,
-  meta: String(p.year),
-  category: p.category,
-  href: p.href,
-  description: p.description,
-  colors: p.colors,
+  title: p.data.title,
+  meta: String(p.data.year),
+  category: p.data.category,
+  href: p.data.href,
+  description: p.data.description,
+  colors: p.data.colors,
 }));
 ---
 

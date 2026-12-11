@@ -1,0 +1,9 @@
+{
+  "title": "Monospace",
+  "year": 2025,
+  "category": "Site",
+  "href": "#",
+  "description": "A minimal publishing platform focused on reading comfort and speed.",
+  "colors": ["#ffd43b", "#f08c00"],
+  "order": 2
+}

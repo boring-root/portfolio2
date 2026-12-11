@@ -1,0 +1,9 @@
+{
+  "title": "Field Notes",
+  "year": 2023,
+  "category": "Writing",
+  "href": "#",
+  "description": "A collection of essays on design, tooling, and building for the web.",
+  "colors": ["#63e6be", "#0ca678"],
+  "order": 6
+}

@@ -1,0 +1,9 @@
+{
+  "title": "Photogrid",
+  "year": 2024,
+  "category": "Template",
+  "href": "#",
+  "description": "A zero-config photo portfolio generator that stays fast as you scale.",
+  "colors": ["#74c0fc", "#1971c2"],
+  "order": 5
+}
