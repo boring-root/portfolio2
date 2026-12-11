@@ -1,0 +1,96 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+---
+
+<Base title="About" description={`About ${site.name}.`}>
+  <article class="about prose">
+    <header class="page-head">
+      <p class="eyebrow">About</p>
+      <h1>Pushing pixels (non-derogatory).</h1>
+    </header>
+
+    <p class="intro">
+      My name is <strong>{site.name}</strong>. I design and build digital
+      interfaces — mostly for the web, and often involving design systems. I like
+      making tidy work of messes, deleting code, and building software that looks
+      and functions well.
+    </p>
+
+    <h2>What I do</h2>
+    <p>
+      I currently work as a {site.role.toLowerCase()}, where I spend my days
+      exploring problems, evaluating solutions, and building things — the build
+      in turn informing even more design decisions. I enjoy doing a little bit of
+      everything: from the first sketch to the last commit.
+    </p>
+    <p>
+      I've worked under titles like "Product Engineer", "UX Engineer", and more
+      recently "Design Engineer". The names and tools change, but the work stays
+      remarkably constant.
+    </p>
+
+    <h2>How I got here</h2>
+    <p>
+      I've been designing and coding for the web since around 2007, when my
+      favorite website shut down without warning. I wanted the replacement to
+      look nicer, so I spent evenings learning CSS. This was before flexbox, and
+      it was tedious — and I loved it.
+    </p>
+    <p>
+      I owe my career to the fact that the web, unlike most platforms, lets
+      anyone right-click and "view source". Peeking under the hood still feels
+      like a superpower. <em>This site is a small homage to that.</em>
+    </p>
+
+    <h2>Where I am</h2>
+    <p>
+      I'm based in {site.location}. I'd like to spend the rest of my life in
+      places where I can bike, walk, and take a train wherever I need to go.
+    </p>
+
+    <h2>Off the clock</h2>
+    <p>
+      Away from screens I like to read, take long walks, and collect very large
+      houseplants. I'm slowly learning to make things with my hands that don't
+      require a keyboard.
+    </p>
+
+    <h2>Say hello</h2>
+    <p>
+      The best way to reach me is email at
+      <a href={`mailto:${site.email}`}>{site.email}</a>. I may not reply
+      immediately, but my inbox is always open. You can also find me on{' '}
+      {
+        site.socials
+          .filter((s) => s.key !== 'mail' && s.key !== 'rss')
+          .map((s, i, arr) => (
+            <>
+              <a href={s.href}>{s.label}</a>
+              {i < arr.length - 2 ? ', ' : i === arr.length - 2 ? ', and ' : ''}
+            </>
+          ))
+      }.
+    </p>
+    <p>Thanks for visiting and clicking in.</p>
+  </article>
+</Base>
+
+<style>
+  .about {
+    max-width: 68ch;
+    margin-inline: auto;
+  }
+
+  .page-head h1 {
+    margin-block: var(--space-2xs) var(--space-xl);
+    font-size: var(--step-4);
+    text-wrap: balance;
+  }
+
+  .intro {
+    font-size: var(--step-1);
+    line-height: var(--line-height-tight);
+    color: var(--color-text);
+  }
+</style>

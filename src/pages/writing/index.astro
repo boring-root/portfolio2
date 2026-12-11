@@ -1,0 +1,42 @@
+---
+import Base from '../../layouts/Base.astro';
+import DotList, { type DotEntry } from '../../components/DotList.astro';
+import { posts, sortPosts } from '../../data/writing';
+
+const sorted = sortPosts(posts);
+const entries: DotEntry[] = sorted.map((p) => ({
+  title: p.title,
+  meta: p.date.slice(0, 4),
+  category: p.category,
+  href: `/writing/${p.slug}`,
+}));
+---
+
+<Base title="Writing" description="Essays and notes on design, tooling, and the web.">
+  <article class="stack">
+    <header class="page-head">
+      <p class="eyebrow">Writing</p>
+      <h1>Notes on building for the web.</h1>
+      <p class="lead">
+        Occasional essays on design, tooling, accessibility, and the craft of
+        making things.
+      </p>
+    </header>
+
+    <DotList entries={entries} />
+  </article>
+</Base>
+
+<style>
+  .page-head h1 {
+    margin-block: var(--space-2xs) var(--space-m);
+    font-size: var(--step-4);
+    max-width: 18ch;
+    text-wrap: balance;
+  }
+
+  .lead {
+    color: var(--color-text-muted);
+    max-width: 56ch;
+  }
+</style>

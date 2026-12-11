@@ -1,0 +1,129 @@
+---
+import Icon from './Icon.astro';
+---
+
+<button
+  id="theme-toggle"
+  class="theme-toggle"
+  type="button"
+  aria-label="Toggle color theme"
+  title="Toggle color theme"
+>
+  <span class="icon sun"><Icon name="sun" size={20} /></span>
+  <span class="icon moon"><Icon name="moon" size={20} /></span>
+</button>
+
+<style>
+  .theme-toggle {
+    position: relative;
+    box-sizing: content-box;
+    width: 24px;
+    height: 24px;
+    padding: 0 var(--space-xs);
+    border: none;
+    border-radius: var(--radius-full);
+    background: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .icon {
+    position: absolute;
+    transform-origin: 50% 200%;
+    display: grid;
+    place-items: center;
+    color: var(--gray-12);
+  }
+
+  /* Rotation state depends on current theme */
+  :global(html:not([data-theme='dark'])) .moon,
+  :global(html[data-theme='dark']) .sun {
+    transform: rotate(-60deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.theme-anim:not([data-theme='dark'])) .sun,
+    :global(.theme-anim[data-theme='dark']) .moon {
+      animation: rotate-in 0.4s ease-out;
+    }
+    :global(.theme-anim:not([data-theme='dark'])) .moon,
+    :global(.theme-anim[data-theme='dark']) .sun {
+      animation: rotate-out 0.4s ease-out;
+    }
+  }
+
+  @keyframes rotate-in {
+    from {
+      transform: rotate(-60deg);
+    }
+    to {
+      transform: rotate(0);
+    }
+  }
+  @keyframes rotate-out {
+    from {
+      transform: rotate(0);
+    }
+    to {
+      transform: rotate(60deg);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .theme-toggle {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+  }
+</style>
+
+<script>
+  const STORAGE_KEY = 'theme';
+  const root = document.documentElement;
+  const btn = document.getElementById('theme-toggle');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function applyTheme(theme: 'light' | 'dark') {
+    root.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(STORAGE_KEY, theme);
+    } catch {}
+    meta?.setAttribute('content', theme === 'dark' ? '#191918' : '#f9f9f8');
+  }
+
+  function toggle(event: MouseEvent) {
+    const current = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+
+    // Ripple origin + radius for the clip-path transition
+    const x = event.clientX;
+    const y = event.clientY;
+    const radius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+    root.style.setProperty('--theme-ripple-x', `${x}px`);
+    root.style.setProperty('--theme-ripple-y', `${y}px`);
+    root.style.setProperty('--theme-ripple-radius', `${radius}px`);
+
+    const supportsVT = 'startViewTransition' in document;
+    if (!supportsVT || prefersReduced.matches) {
+      applyTheme(next);
+      return;
+    }
+
+    root.classList.add('theme-anim');
+    root.setAttribute('data-theme-transition', '');
+    // @ts-expect-error - startViewTransition is not in all TS lib versions
+    const transition = document.startViewTransition(() => applyTheme(next));
+    transition.finished.finally(() => {
+      root.removeAttribute('data-theme-transition');
+    });
+  }
+
+  btn?.addEventListener('click', toggle);
+</script>

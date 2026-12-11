@@ -1,0 +1,257 @@
+---
+export interface DotEntry {
+  title: string;
+  meta: string;
+  category: string;
+  href: string;
+  description?: string;
+  colors?: [string, string];
+}
+
+interface Props {
+  entries: DotEntry[];
+  /** Enable cursor-following preview cards (projects only) */
+  preview?: boolean;
+  heading?: string;
+  id?: string;
+}
+
+const { entries, preview = false, heading, id } = Astro.props;
+const uid = Math.random().toString(36).slice(2, 8);
+---
+
+{
+  heading && (
+    <div class="list-header">
+      <h2>{heading}</h2>
+    </div>
+  )
+}
+
+<ul class="dot-list" data-dot-list data-preview={preview ? '' : undefined}>
+  {
+    entries.map((entry, i) => (
+      <li>
+        <a
+          class="dot-row"
+          href={entry.href}
+          data-index={i}
+          data-title={preview ? entry.title : undefined}
+          data-meta={preview ? entry.meta : undefined}
+          data-category={preview ? entry.category : undefined}
+          data-c1={preview ? entry.colors?.[0] : undefined}
+          data-c2={preview ? entry.colors?.[1] : undefined}
+        >
+          <span class="row-meta">{entry.meta}</span>
+          <span class="row-main">
+            <span class="row-title">{entry.title}</span>
+            <span class="row-leader" aria-hidden="true"></span>
+          </span>
+          <span class="row-tag">{entry.category}</span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+{preview && (
+  <div class="preview" data-preview-card aria-hidden="true">
+    <div class="preview-top">
+      <span class="preview-category"></span>
+      <span class="preview-year"></span>
+    </div>
+    <span class="preview-title"></span>
+  </div>
+)}
+
+<style>
+  .list-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-block-end: var(--space-m);
+  }
+
+  .dot-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .dot-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-m);
+    padding-block: var(--space-s);
+    text-decoration: none;
+    color: var(--color-text);
+    transition: opacity var(--speed-base) var(--ease-out);
+  }
+
+  .row-meta {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--color-text-faint);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 3.5ch;
+  }
+
+  .row-main {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-s);
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row-title {
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--line-height-tight);
+    letter-spacing: var(--tracking-condensed);
+    transition: font-weight var(--speed-base) var(--ease-out);
+  }
+
+  .row-leader {
+    flex: 1;
+    align-self: center;
+    border-block-end: 1.5px dotted var(--gray-7);
+    transform: translateY(-0.15em);
+    min-width: var(--space-m);
+  }
+
+  .row-tag {
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    transition: color var(--speed-fast) var(--ease-out);
+  }
+
+  /* Dim sibling rows when one is hovered (progressive enhancement) */
+  .dot-list:has(.dot-row:hover) .dot-row:not(:hover),
+  .dot-list:has(.dot-row:focus-visible) .dot-row:not(:focus-visible) {
+    opacity: 0.4;
+  }
+
+  @media (hover: hover) {
+    .dot-row:hover .row-title {
+      font-weight: var(--weight-extrabold);
+    }
+    .dot-row:hover .row-tag {
+      color: var(--color-text);
+    }
+  }
+
+  /* ------- Preview card ------- */
+  .preview {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 50;
+    width: min(320px, 40vw);
+    aspect-ratio: 1.5;
+    border-radius: var(--radius-l);
+    padding: var(--space-m);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #fff;
+    box-shadow: var(--shadow-l);
+    pointer-events: none;
+    opacity: 0;
+    transform-origin: top left;
+    transition: opacity var(--speed-fast) var(--ease-out);
+    will-change: transform;
+    background: linear-gradient(135deg, var(--c1, #333), var(--c2, #111));
+  }
+
+  .preview.is-active {
+    opacity: 1;
+  }
+
+  .preview-top {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    opacity: 0.85;
+  }
+
+  .preview-title {
+    font-size: var(--step-1);
+    font-weight: var(--weight-bold);
+    line-height: var(--line-height-tight);
+    letter-spacing: var(--tracking-condensed);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .preview {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .dot-row {
+      flex-wrap: wrap;
+      gap: var(--space-2xs) var(--space-s);
+    }
+    .row-main {
+      order: 3;
+      flex-basis: 100%;
+    }
+    .row-leader {
+      display: none;
+    }
+    .row-title {
+      font-size: var(--step-0);
+    }
+  }
+</style>
+
+<script>
+  const list = document.querySelector<HTMLElement>('[data-dot-list][data-preview]');
+  if (list) {
+    const card = document.querySelector<HTMLElement>('[data-preview-card]');
+    const titleEl = card?.querySelector<HTMLElement>('.preview-title');
+    const catEl = card?.querySelector<HTMLElement>('.preview-category');
+    const yearEl = card?.querySelector<HTMLElement>('.preview-year');
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+    if (card && fine) {
+      const rows = list.querySelectorAll<HTMLAnchorElement>('.dot-row');
+
+      const move = (x: number, y: number) => {
+        const w = card.offsetWidth;
+        const h = card.offsetHeight;
+        let left = x + 20;
+        let top = y + 20;
+        if (left + w > window.innerWidth - 12) left = x - w - 20;
+        if (top + h > window.innerHeight - 12) top = y - h - 20;
+        card.style.transform = `translate(${left}px, ${top}px)`;
+      };
+
+      rows.forEach((row) => {
+        row.addEventListener('pointerenter', (e) => {
+          if (titleEl) titleEl.textContent = row.dataset.title ?? '';
+          if (catEl) catEl.textContent = row.dataset.category ?? '';
+          if (yearEl) yearEl.textContent = row.dataset.meta ?? '';
+          card.style.setProperty('--c1', row.dataset.c1 ?? '#444');
+          card.style.setProperty('--c2', row.dataset.c2 ?? '#111');
+          move(e.clientX, e.clientY);
+          card.classList.add('is-active');
+        });
+
+        row.addEventListener('pointermove', (e) => {
+          move(e.clientX, e.clientY);
+        });
+
+        row.addEventListener('pointerleave', () => {
+          card.classList.remove('is-active');
+        });
+      });
+    }
+  }
+</script>

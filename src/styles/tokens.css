@@ -1,0 +1,155 @@
+/* ============================================================
+   Design tokens
+   Warm-neutral palette + fluid type/space scales.
+   Swap the font stacks and color ramps to make it your own.
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Font stacks — replace with self-hosted or Google Fonts if you like */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* Warm gray ramp (light) */
+  --gray-1: #fdfdfc;
+  --gray-2: #f9f9f8;
+  --gray-3: #f1f0ef;
+  --gray-4: #e9e8e6;
+  --gray-5: #e2e1de;
+  --gray-6: #dad9d6;
+  --gray-7: #cfceca;
+  --gray-8: #bcbbb5;
+  --gray-9: #8d8d86;
+  --gray-10: #82827c;
+  --gray-11: #63635e;
+  --gray-12: #21201c;
+
+  /* Semantic aliases */
+  --color-bg: var(--gray-2);
+  --color-surface: var(--gray-3);
+  --color-text: var(--gray-12);
+  --color-text-muted: var(--gray-11);
+  --color-text-faint: var(--gray-9);
+  --color-border: var(--gray-6);
+  --color-link-underline: var(--gray-8);
+
+  /* Fluid type scale */
+  --step--2: clamp(0.7813rem, 0.7409rem + 0.1795vw, 0.88rem);
+  --step--1: clamp(0.9375rem, 0.871rem + 0.2955vw, 1.1rem);
+  --step-0: clamp(1.125rem, 1.0227rem + 0.4545vw, 1.375rem);
+  --step-1: clamp(1.35rem, 1.1991rem + 0.6705vw, 1.7188rem);
+  --step-2: clamp(1.62rem, 1.4038rem + 0.9608vw, 2.1484rem);
+  --step-3: clamp(1.944rem, 1.6406rem + 1.3483vw, 2.6855rem);
+  --step-4: clamp(2.3328rem, 1.9138rem + 1.8621vw, 3.3569rem);
+  --step-5: clamp(2.7994rem, 2.2279rem + 2.5396vw, 4.1962rem);
+
+  /* Fluid spacing scale */
+  --space-2xs: clamp(0.25rem, 0.2065rem + 0.2174vw, 0.375rem);
+  --space-xs: clamp(0.375rem, 0.3098rem + 0.3261vw, 0.5625rem);
+  --space-s: clamp(0.5rem, 0.413rem + 0.4348vw, 0.75rem);
+  --space-m: clamp(0.75rem, 0.6196rem + 0.6522vw, 1.125rem);
+  --space-l: clamp(1rem, 0.8261rem + 0.8696vw, 1.5rem);
+  --space-xl: clamp(1.5rem, 1.2391rem + 1.3043vw, 2.25rem);
+  --space-2xl: clamp(2rem, 1.6522rem + 1.7391vw, 3rem);
+  --space-3xl: clamp(3rem, 2.4783rem + 2.6087vw, 4.5rem);
+
+  /* Line heights & tracking */
+  --line-height-single: 1;
+  --line-height-display: 1.1;
+  --line-height-tight: 1.2;
+  --line-height-body: 1.55;
+  --tracking-condensed: -0.0175em;
+
+  /* Radii */
+  --radius-xs: var(--space-2xs);
+  --radius-s: var(--space-xs);
+  --radius-m: var(--space-s);
+  --radius-l: var(--space-m);
+  --radius-full: 9999px;
+
+  /* Weights */
+  --weight-normal: 380;
+  --weight-medium: 500;
+  --weight-bold: 620;
+  --weight-extrabold: 720;
+
+  /* Layout */
+  --content-max: 860px;
+  --gutter: var(--space-xl);
+
+  /* Shadows */
+  --shadow-color: 0deg 0% 0%;
+  --shadow-m: 0 0.6px 0.6px hsl(var(--shadow-color) / 12%),
+    0 1.6px 1.6px -1.2px hsl(var(--shadow-color) / 10%),
+    0 4.7px 4.6px -2.3px hsl(var(--shadow-color) / 7%),
+    0 12.5px 12.2px -3.5px hsl(var(--shadow-color) / 4%);
+  --shadow-l: 0 2px 4px hsl(var(--shadow-color) / 8%),
+    0 12px 24px -8px hsl(var(--shadow-color) / 14%);
+
+  /* Selection */
+  --selection-bg: #ffee9c;
+  --selection-fg: #4f3422;
+
+  /* Commit Runner game scene */
+  --game-bg: #f4f3f1;
+  --game-ground: #e6e5e2;
+  --game-ground-line: #c4c3bd;
+  --game-skyline-back: #e9e8e6;
+  --game-skyline-front: #dcdbd8;
+  --game-runner: #21201c;
+  --game-runner-eye: #f9f9f8;
+  --game-bug: #e8590c;
+  --game-commit: #e8a900;
+  --game-gem: #e8a900;
+  --game-sparkle: #e8a900;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --speed-fast: 0.15s;
+  --speed-base: 0.25s;
+}
+
+/* Narrow phones keep more of the width for content */
+@media (max-width: 480px) {
+  :root {
+    --gutter: var(--space-l);
+  }
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --gray-1: #111110;
+  --gray-2: #191918;
+  --gray-3: #222221;
+  --gray-4: #2a2a28;
+  --gray-5: #31312e;
+  --gray-6: #3b3a37;
+  --gray-7: #494844;
+  --gray-8: #62605b;
+  --gray-9: #6f6d66;
+  --gray-10: #7c7b74;
+  --gray-11: #b5b3ad;
+  --gray-12: #eeeeec;
+
+  --color-link-underline: var(--gray-7);
+  --selection-bg: rgba(252, 130, 0, 0.2);
+  --selection-fg: #ffe7b3;
+  --weight-normal: 330;
+
+  /* Commit Runner game scene (dark) */
+  --game-bg: #161615;
+  --game-ground: #222220;
+  --game-ground-line: #3b3a37;
+  --game-skyline-back: #1d1d1c;
+  --game-skyline-front: #2a2a28;
+  --game-runner: #eeeeec;
+  --game-runner-eye: #191918;
+  --game-bug: #ff922b;
+  --game-commit: #ffd43b;
+  --game-gem: #ffd43b;
+  --game-sparkle: #ffd43b;
+}

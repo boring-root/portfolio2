@@ -1,0 +1,391 @@
+---
+interface Props {
+  label?: string;
+}
+const { label = 'Commit Runner' } = Astro.props;
+---
+
+<section
+  class="game-panel"
+  data-game
+  tabindex="0"
+  role="group"
+  aria-label={`${label} — a small side-scrolling game.`}
+  aria-describedby="game-help"
+>
+  <canvas class="game-canvas" data-game-canvas aria-hidden="true"></canvas>
+
+  <div class="game-hud" aria-hidden="true">
+    <div class="hud-item">
+      <span class="hud-label">Score</span>
+      <span class="hud-value" data-score>00000</span>
+    </div>
+    <div class="hud-item hud-item--right">
+      <span class="hud-label">Best</span>
+      <span class="hud-value" data-best>00000</span>
+    </div>
+  </div>
+
+  <div class="game-hint" data-game-hint aria-hidden="true">
+    <span class="hint-key"><kbd>Space</kbd></span>
+    <span class="hint-sep">/</span>
+    <span>tap to jump</span>
+  </div>
+
+  <button class="game-jump" data-game-jump type="button" aria-label="Jump">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path
+        d="M12 19V6M6 12l6-6 6 6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      ></path>
+    </svg>
+  </button>
+
+  <div class="game-over" data-game-over hidden>
+    <div class="game-over-card">
+      <p class="game-over-title">Run over</p>
+      <p class="game-over-scores">
+        <span>Score<strong data-over-score>0</strong></span>
+        <span>Best<strong data-over-best>0</strong></span>
+      </p>
+      <button class="game-over-btn" data-game-restart type="button">
+        Play again
+      </button>
+    </div>
+  </div>
+
+  <p id="game-help" class="visually-hidden">
+    Commit Runner: a little developer sprite runs along the ground. Collect gems
+    for points and jump over spiky bugs — hitting a bug ends the run. Press
+    Space, the Up Arrow, or W to jump. Tap the panel or use the Jump button on
+    touch devices. Press Space or Enter to play again.
+  </p>
+
+  <p class="visually-hidden" role="status" aria-live="polite" data-game-live></p>
+</section>
+
+<style>
+  .game-panel {
+    position: relative;
+    width: 100%;
+    height: clamp(240px, 42vw, 360px);
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-l);
+    background: var(--game-bg, var(--gray-3));
+    box-shadow: var(--shadow-m);
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    isolation: isolate;
+  }
+
+  .game-panel:focus-visible {
+    outline: 3px solid var(--gray-12);
+    outline-offset: 3px;
+  }
+
+  .game-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* ----- HUD ----- */
+  .game-hud {
+    position: absolute;
+    inset: var(--space-m) var(--space-m) auto;
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-m);
+    pointer-events: none;
+  }
+
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0.25em 0.7em;
+    border-radius: var(--radius-s);
+    background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+    backdrop-filter: blur(6px);
+    box-shadow: var(--shadow-m);
+  }
+
+  .hud-item--right {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .hud-label {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+  }
+
+  .hud-value {
+    font-family: var(--font-mono);
+    font-size: var(--step-0);
+    line-height: 1.1;
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+  }
+
+  /* ----- Hint ----- */
+  .game-hint {
+    position: absolute;
+    left: var(--space-m);
+    bottom: var(--space-m);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.3em 0.7em;
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    line-height: 1.2;
+    backdrop-filter: blur(6px);
+    box-shadow: var(--shadow-m);
+    transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out);
+    pointer-events: none;
+  }
+
+  .game-hint.is-hidden {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  .game-hint kbd {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    padding: 0.1em 0.4em;
+    border: 1px solid var(--color-border);
+    border-block-end-width: 2px;
+    border-radius: var(--radius-xs);
+    background: var(--gray-1);
+    color: var(--color-text);
+  }
+
+  /* ----- Jump button (touch) ----- */
+  .game-jump {
+    position: absolute;
+    right: var(--space-m);
+    bottom: var(--space-m);
+    width: 48px;
+    height: 48px;
+    display: none;
+    place-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    color: var(--color-text);
+    backdrop-filter: blur(6px);
+    box-shadow: var(--shadow-m);
+  }
+
+  .game-jump:active {
+    transform: scale(0.94);
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .game-jump {
+      display: grid;
+    }
+  }
+
+  /* ----- Game over overlay ----- */
+  .game-over {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    padding: var(--space-m);
+    background: color-mix(in srgb, var(--game-bg, #f4f3f1) 55%, transparent);
+    backdrop-filter: blur(3px);
+    animation: game-over-in 0.25s var(--ease-out);
+  }
+
+  .game-over[hidden] {
+    display: none;
+  }
+
+  @keyframes game-over-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .game-over-card {
+    text-align: center;
+    padding: var(--space-l) var(--space-xl);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-l);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-l);
+    max-width: 90%;
+  }
+
+  .game-over-title {
+    font-size: var(--step-2);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-condensed);
+  }
+
+  .game-over-scores {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-xl);
+    margin-block: var(--space-s) var(--space-m);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--color-text-muted);
+  }
+
+  .game-over-scores span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .game-over-scores strong {
+    font-size: var(--step-1);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+  }
+
+  .game-over-btn {
+    border: none;
+    border-radius: var(--radius-full);
+    padding: var(--space-s) var(--space-l);
+    background: var(--gray-12);
+    color: var(--gray-1);
+    font-weight: var(--weight-bold);
+    font-size: var(--step--1);
+    transition: transform var(--speed-fast) var(--ease-out);
+  }
+
+  .game-over-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .game-over-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* Touch: the Space keycap is meaningless, show only "tap to jump" */
+  @media (pointer: coarse) {
+    .hint-key,
+    .hint-sep {
+      display: none;
+    }
+  }
+
+  /* Small phones: shorter panel and tighter chrome */
+  @media (max-width: 480px) {
+    .game-panel {
+      height: clamp(200px, 62vw, 280px);
+    }
+
+    .game-hud {
+      inset: var(--space-s) var(--space-s) auto;
+    }
+
+    .hud-item {
+      padding: 0.2em 0.55em;
+    }
+
+    .hud-value {
+      font-size: var(--step--1);
+    }
+
+    .game-hint {
+      left: var(--space-s);
+      bottom: var(--space-s);
+      font-size: var(--step--2);
+    }
+
+    .game-jump {
+      right: var(--space-s);
+      bottom: var(--space-s);
+    }
+
+    .game-over {
+      padding: var(--space-s);
+    }
+
+    .game-over-card {
+      padding: var(--space-m) var(--space-l);
+    }
+
+    .game-over-scores {
+      gap: var(--space-l);
+    }
+  }
+</style>
+
+<script>
+  import { initCommitRunner } from '../games/commit-runner';
+
+  const pad = (n: number) => String(Math.max(0, Math.floor(n))).padStart(5, '0');
+
+  const panel = document.querySelector<HTMLElement>('[data-game]');
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-game-canvas]');
+  const jumpBtn = document.querySelector<HTMLElement>('[data-game-jump]');
+  const hint = document.querySelector<HTMLElement>('[data-game-hint]');
+
+  const scoreEl = panel?.querySelector<HTMLElement>('[data-score]');
+  const bestEl = panel?.querySelector<HTMLElement>('[data-best]');
+  const over = panel?.querySelector<HTMLElement>('[data-game-over]');
+  const overScore = panel?.querySelector<HTMLElement>('[data-over-score]');
+  const overBest = panel?.querySelector<HTMLElement>('[data-over-best]');
+  const restartBtn = panel?.querySelector<HTMLButtonElement>('[data-game-restart]');
+  const live = panel?.querySelector<HTMLElement>('[data-game-live]');
+
+  if (panel && canvas) {
+    const handle = initCommitRunner(canvas, {
+      container: panel,
+      jumpButton: jumpBtn,
+      onFirstJump: () => hint?.classList.add('is-hidden'),
+      onScore: (score, best) => {
+        if (scoreEl) scoreEl.textContent = pad(score);
+        if (bestEl) bestEl.textContent = pad(best);
+        if (overScore) overScore.textContent = String(score);
+        if (overBest) overBest.textContent = String(best);
+        if (live) live.textContent = `Score ${score}`;
+      },
+      onStateChange: (state, score, best) => {
+        if (!over) return;
+        if (state === 'over') {
+          if (overScore) overScore.textContent = String(score);
+          if (overBest) overBest.textContent = String(best);
+          over.hidden = false;
+          restartBtn?.focus({ preventScroll: true });
+        } else {
+          const wasOver = over.hidden === false;
+          over.hidden = true;
+          if (wasOver) panel.focus({ preventScroll: true });
+        }
+      },
+    });
+
+    restartBtn?.addEventListener('click', (e) => {
+      e.preventDefault();
+      handle.restart();
+    });
+  }
+</script>

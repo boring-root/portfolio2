@@ -1,0 +1,17 @@
+{
+  "name": "portfolio2",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "docs:check": "node scripts/check-docs.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "latest"
+  }
+}

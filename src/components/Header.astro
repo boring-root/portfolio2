@@ -1,0 +1,155 @@
+---
+import { site } from '../data/site';
+import ThemeToggle from './ThemeToggle.astro';
+
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const isActive = (href: string) => {
+  const h = href.replace(/\/$/, '') || '/';
+  if (h === '/') return path === '/';
+  return path === h || path.startsWith(h + '/');
+};
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label={`${site.name} — home`}>
+      <span class="brand-mark" aria-hidden="true">★</span>
+      <span class="brand-name">{site.name}</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary">
+      <ul>
+        {
+          site.nav.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+              >
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+        <li class="toggle-item"><ThemeToggle /></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    width: 100%;
+    padding-block: var(--space-m);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    backdrop-filter: blur(10px);
+    border-block-end: 1px solid transparent;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-s);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    font-size: var(--step-0);
+    font-weight: var(--weight-bold);
+    text-decoration: none;
+    letter-spacing: var(--tracking-condensed);
+    white-space: nowrap;
+  }
+
+  .brand-mark {
+    color: var(--gray-9);
+    font-size: 0.8em;
+    transform: rotate(0deg);
+    transition: transform 0.4s var(--ease-out);
+  }
+
+  .brand:hover .brand-mark {
+    transform: rotate(72deg) scale(1.2);
+    color: var(--gray-12);
+  }
+
+  .site-nav ul {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .site-nav a {
+    display: inline-flex;
+    padding: var(--space-xs) var(--space-s);
+    line-height: 1;
+    text-decoration: none;
+    color: var(--color-text-muted);
+    border-radius: var(--radius-full);
+    transition: color var(--speed-fast) var(--ease-out),
+      background-color var(--speed-fast) var(--ease-out);
+  }
+
+  .site-nav a:hover {
+    color: var(--color-text);
+    background: var(--gray-3);
+  }
+
+  .site-nav a[aria-current='page'] {
+    color: var(--color-text);
+    font-weight: var(--weight-bold);
+  }
+
+  .toggle-item {
+    display: flex;
+    margin-inline-start: var(--space-2xs);
+  }
+
+  @media (max-width: 560px) {
+    .brand-name {
+      display: none;
+    }
+    .site-nav a {
+      padding-inline: var(--space-xs);
+      font-size: var(--step--1);
+    }
+  }
+
+  /* Very narrow phones: brand on row 1, nav on a full-width row 2 */
+  @media (max-width: 400px) {
+    .header-inner {
+      flex-wrap: wrap;
+      row-gap: var(--space-xs);
+    }
+    .site-nav {
+      width: 100%;
+    }
+    .site-nav ul {
+      justify-content: space-between;
+    }
+    .site-nav a {
+      flex: 1;
+      justify-content: center;
+    }
+    .toggle-item {
+      margin-inline-start: 0;
+    }
+  }
+
+  /* Comfortable tap targets on touch devices */
+  @media (pointer: coarse) {
+    .site-nav a {
+      min-height: 44px;
+      align-items: center;
+    }
+  }
+</style>

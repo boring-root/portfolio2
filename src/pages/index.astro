@@ -1,0 +1,76 @@
+---
+import Base from '../layouts/Base.astro';
+import DotList, { type DotEntry } from '../components/DotList.astro';
+import CommitRunner from '../components/CommitRunner.astro';
+import { site } from '../data/site';
+import { projects } from '../data/projects';
+import { posts, sortPosts } from '../data/writing';
+
+const projectEntries: DotEntry[] = projects.slice(0, 6).map((p) => ({
+  title: p.title,
+  meta: String(p.year),
+  category: p.category,
+  href: p.href,
+  description: p.description,
+  colors: p.colors,
+}));
+
+const postEntries: DotEntry[] = sortPosts(posts)
+  .slice(0, 4)
+  .map((p) => ({
+    title: p.title,
+    meta: p.date.slice(0, 4),
+    category: p.category,
+    href: `/writing/${p.slug}`,
+  }));
+---
+
+<Base>
+  <section class="hero">
+    <h1 class="visually-hidden">
+      {site.name} builds thoughtful, accessible things for the web — a{' '}
+      {site.role.toLowerCase()} interested in design systems, tiny tools, and
+      the joy of view source.
+    </h1>
+    <CommitRunner label={`${site.name} — Commit Runner`} />
+  </section>
+
+  <section class="home-section" id="projects">
+    <DotList entries={projectEntries} heading="Projects" preview />
+    <p class="section-more">
+      <a href="/projects">All projects →</a>
+    </p>
+  </section>
+
+  <section class="home-section" id="writing">
+    <DotList entries={postEntries} heading="Writing" />
+    <p class="section-more">
+      <a href="/writing">All writing →</a>
+    </p>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    padding-block: var(--space-l) var(--space-xl);
+  }
+
+  .home-section {
+    padding-block-start: var(--space-2xl);
+  }
+
+  .section-more {
+    margin-block-start: var(--space-m);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+  }
+
+  .section-more a {
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  .section-more a:hover {
+    color: var(--color-text);
+  }
+</style>

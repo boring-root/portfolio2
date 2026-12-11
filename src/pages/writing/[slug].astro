@@ -1,0 +1,99 @@
+---
+import Base from '../../layouts/Base.astro';
+import { posts, getPost } from '../../data/writing';
+
+export function getStaticPaths() {
+  return posts.map((post) => ({
+    params: { slug: post.slug },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const fmt = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+const published = fmt.format(new Date(post.date));
+---
+
+<Base title={post.title} description={post.excerpt}>
+  <article class="post">
+    <header class="post-head">
+      <p class="eyebrow">
+        <a href="/writing">Writing</a> / {post.category}
+      </p>
+      <h1>{post.title}</h1>
+      <p class="post-meta">
+        <time datetime={post.date}>{published}</time>
+        <span class="dot" aria-hidden="true">·</span>
+        <span>{Math.max(1, Math.round(post.body.split(/\s+/).length / 200))} min read</span>
+      </p>
+    </header>
+
+    <div class="prose" set:html={post.body} />
+
+    <footer class="post-foot">
+      <a href="/writing">← Back to writing</a>
+    </footer>
+  </article>
+</Base>
+
+<style>
+  .post {
+    max-width: 68ch;
+    margin-inline: auto;
+  }
+
+  .post-head {
+    margin-block-end: var(--space-xl);
+    padding-block-end: var(--space-l);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .post-head h1 {
+    margin-block: var(--space-s);
+    font-size: var(--step-4);
+    text-wrap: balance;
+  }
+
+  .eyebrow a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .eyebrow a:hover {
+    text-decoration: underline;
+  }
+
+  .post-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--color-text-muted);
+  }
+
+  .post .prose {
+    font-size: var(--step-0);
+  }
+
+  .post-foot {
+    margin-block-start: var(--space-2xl);
+    padding-block-start: var(--space-l);
+    border-block-start: 1px solid var(--color-border);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+  }
+
+  .post-foot a {
+    text-decoration: none;
+    color: var(--color-text-muted);
+  }
+
+  .post-foot a:hover {
+    color: var(--color-text);
+  }
+</style>

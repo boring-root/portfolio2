@@ -1,0 +1,28 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Not found">
+  <section class="notfound">
+    <p class="eyebrow">404</p>
+    <h1>This page wandered off.</h1>
+    <p>The link may be broken, or the page may have moved.</p>
+    <p><a href="/">← Take me home</a></p>
+  </section>
+</Base>
+
+<style>
+  .notfound h1 {
+    margin-block: var(--space-s) var(--space-m);
+    font-size: var(--step-4);
+  }
+
+  .notfound p {
+    color: var(--color-text-muted);
+    margin-block-end: var(--space-s);
+  }
+
+  .notfound a {
+    color: var(--color-text);
+  }
+</style>

@@ -1,0 +1,53 @@
+---
+import Base from '../layouts/Base.astro';
+import DotList, { type DotEntry } from '../components/DotList.astro';
+import { projects } from '../data/projects';
+
+const entries: DotEntry[] = projects.map((p) => ({
+  title: p.title,
+  meta: String(p.year),
+  category: p.category,
+  href: p.href,
+  description: p.description,
+  colors: p.colors,
+}));
+---
+
+<Base title="Projects" description="A selection of projects and experiments.">
+  <article class="stack">
+    <header class="page-head">
+      <p class="eyebrow">Projects</p>
+      <h1>A selection of things I've built.</h1>
+      <p class="lead">
+        Experiments, tools, and products — from tiny browser toys to full
+        applications. <span class="preview-copy">Hover a row to preview it.</span>
+      </p>
+    </header>
+
+    <DotList entries={entries} preview />
+  </article>
+</Base>
+
+<style>
+  .page-head {
+    margin-block-end: var(--space-l);
+  }
+
+  .page-head h1 {
+    margin-block: var(--space-2xs) var(--space-m);
+    font-size: var(--step-4);
+    max-width: 18ch;
+    text-wrap: balance;
+  }
+
+  .lead {
+    color: var(--color-text-muted);
+    max-width: 56ch;
+  }
+
+  @media (pointer: coarse) {
+    .preview-copy {
+      display: none;
+    }
+  }
+</style>
