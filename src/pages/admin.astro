@@ -35,29 +35,33 @@ import '../styles/global.css';
         <p class="eyebrow">Portfolio admin</p>
         <h1>Content editor</h1>
         <p class="lede">
-          Edit projects, posts, and images. Changes are written straight to the
-          project folder — open your Git client and commit them when you are
-          done.
+          Add, edit, or delete the profile, About page, projects, posts, and
+          images. Saves write directly to this project on disk; commit with Git
+          when you are ready. The editor only works while the local dev server is
+          running.
         </p>
 
-        <div class="connect-bar">
-          <button id="connect" class="btn btn-primary" type="button">
-            Open portfolio folder
-          </button>
-          <button id="refresh" class="btn" type="button" hidden>
-            Refresh
-          </button>
-          <span id="connection" class="status" role="status">Not connected</span>
+        <section id="local-error" class="local-card" hidden>
+          <h2>Local editor unavailable</h2>
+          <p>
+            This editor writes directly to the project files, so it only works
+            while the Astro dev server is running. Run <code>npm run dev</code> in
+            the project folder, then open
+            <code>http://localhost:4321/admin/</code>.
+          </p>
+        </section>
+
+        <div id="local-bar" class="repo-bar" hidden>
+          <span id="connection" class="status" role="status">Editing local files</span>
+          <button id="refresh" class="btn small" type="button">Refresh files</button>
         </div>
-        <p id="hint" class="hint">
-          Use Chrome or Edge. Choose the folder that contains
-          <code>package.json</code> and <code>src/</code>. No account or login
-          is needed.
-        </p>
       </header>
 
       <div id="workspace" hidden>
         <nav class="tabs" aria-label="Content type">
+          <button class="tab" type="button" data-tab="profile" aria-selected="false">
+            Profile
+          </button>
           <button class="tab is-active" type="button" data-tab="projects" aria-selected="true">
             Projects <span class="count" id="count-projects">0</span>
           </button>
@@ -68,6 +72,101 @@ import '../styles/global.css';
             Images <span class="count" id="count-uploads">0</span>
           </button>
         </nav>
+
+        <section class="panel" data-panel="profile" role="tabpanel" hidden>
+          <div class="panel-head">
+            <h2>Profile</h2>
+            <span id="profile-file" class="file-path">src/data/site.json</span>
+          </div>
+
+          <form id="profile-form" class="editor" novalidate hidden>
+            <p class="hint">
+              These details fill the header, footer, home page, About page, and RSS
+              feed. The About intro and section bodies accept basic HTML and these
+              placeholders: <code>{'{{name}}'}</code>, <code>{'{{role}}'}</code>,
+              <code>{'{{roleLower}}'}</code>, <code>{'{{location}}'}</code>,
+              <code>{'{{email}}'}</code>.
+            </p>
+
+            <div class="row">
+              <label>
+                Name
+                <input name="name" type="text" required autocomplete="off" />
+              </label>
+              <label>
+                Role
+                <input name="role" type="text" required autocomplete="off" />
+              </label>
+            </div>
+
+            <div class="row">
+              <label>
+                Location
+                <input name="location" type="text" required autocomplete="off" />
+              </label>
+              <label>
+                Email
+                <input name="email" type="email" required autocomplete="off" spellcheck="false" />
+              </label>
+            </div>
+
+            <div class="row">
+              <label>
+                Site URL
+                <input name="url" type="url" required autocomplete="off" spellcheck="false" />
+              </label>
+              <label>
+                Footer note
+                <input name="footerNote" type="text" autocomplete="off" />
+              </label>
+            </div>
+
+            <label>
+              Tagline
+              <input name="tagline" type="text" autocomplete="off" />
+            </label>
+
+            <label>
+              Meta description
+              <textarea name="description" rows="2"></textarea>
+            </label>
+
+            <div class="row">
+              <label>
+                GitHub URL
+                <input name="github" type="url" required autocomplete="off" spellcheck="false" />
+              </label>
+              <label>
+                LinkedIn URL
+                <input name="linkedin" type="url" required autocomplete="off" spellcheck="false" />
+              </label>
+            </div>
+
+            <fieldset class="about-editor">
+              <legend>About page</legend>
+
+              <label>
+                Page heading
+                <input name="aboutHeading" type="text" required autocomplete="off" />
+              </label>
+
+              <label>
+                Intro
+                <textarea name="aboutIntro" rows="5"></textarea>
+              </label>
+
+              <div id="about-sections" class="section-list"></div>
+
+              <button id="add-section" class="btn small" type="button">
+                Add section
+              </button>
+            </fieldset>
+
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">Save profile</button>
+            </div>
+          </form>
+        </section>
 
         <section class="panel" data-panel="projects" role="tabpanel">
           <div class="panel-head">
@@ -251,18 +350,44 @@ import '../styles/global.css';
     color: var(--color-text-muted);
   }
 
-  .connect-bar {
+  .local-card {
+    margin-block-start: var(--space-l);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-m);
+    background: var(--color-surface);
+    padding: var(--space-l);
+  }
+
+  .local-card h2 {
+    margin-block-end: var(--space-m);
+    font-size: var(--step-1);
+  }
+
+  .repo-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-m);
+    gap: var(--space-s);
     margin-block-start: var(--space-l);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-s);
+    background: var(--color-surface);
+    padding: var(--space-s) var(--space-m);
+  }
+
+  .repo-bar .status {
+    flex: 1;
+    min-width: 14ch;
   }
 
   .status {
     font-family: var(--font-mono);
     font-size: var(--step--1);
     color: var(--color-text-muted);
+  }
+
+  .status.is-error {
+    color: #c92a2a;
   }
 
   .hint {
@@ -456,6 +581,7 @@ import '../styles/global.css';
   }
 
   .colors {
+    min-inline-size: 0;
     margin-block-end: var(--space-m);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-s);
@@ -466,6 +592,38 @@ import '../styles/global.css';
     padding-inline: var(--space-2xs);
     color: var(--color-text-muted);
     font-size: var(--step--1);
+  }
+
+  .about-editor {
+    min-inline-size: 0;
+    margin-block-end: var(--space-m);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-s);
+    padding: var(--space-s) var(--space-m);
+  }
+
+  .about-editor legend {
+    padding-inline: var(--space-2xs);
+    color: var(--color-text-muted);
+    font-size: var(--step--1);
+  }
+
+  .section-list {
+    display: grid;
+    gap: var(--space-m);
+    margin-block-end: var(--space-m);
+  }
+
+  .section-row {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-s);
+    background: var(--color-bg);
+    padding: var(--space-s) var(--space-m);
+  }
+
+  .section-row-actions {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .form-actions {

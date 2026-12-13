@@ -1,3 +1,6 @@
+import { z } from 'astro/zod';
+import profile from './site.json';
+
 export type SocialKey = 'github' | 'linkedin' | 'mail' | 'rss';
 
 export interface Social {
@@ -11,40 +14,79 @@ export interface NavItem {
   href: string;
 }
 
-export const site = {
-  /** Replace these placeholders with your real details */
-  name: '[Your Name]',
-  role: 'Software Engineer',
-  location: 'Somewhere on Earth',
-  /** Used for <title> fallback and footer */
-  tagline: 'I build thoughtful things for the web.',
-  description:
-    'A developer portfolio template — placeholder content, ready to make your own.',
-  email: 'you@example.com',
-  url: 'https://example.com',
-  /** Small line shown at the very bottom */
-  footerNote: '© [Your Name]. Built with Astro.',
+export interface AboutSection {
+  heading: string;
+  body: string;
+}
 
-  /** Primary navigation (header) */
+export interface Site {
+  name: string;
+  role: string;
+  location: string;
+  tagline: string;
+  description: string;
+  email: string;
+  url: string;
+  footerNote: string;
+  socials: Social[];
+  about: {
+    heading: string;
+    intro: string;
+    sections: AboutSection[];
+  };
+  nav: NavItem[];
+  footerNav: NavItem[];
+}
+
+const profileSchema = z.object({
+  name: z.string().min(1),
+  role: z.string().min(1),
+  location: z.string().min(1),
+  tagline: z.string(),
+  description: z.string(),
+  email: z.string().email(),
+  url: z.string().url(),
+  footerNote: z.string(),
+  socials: z.array(
+    z.object({
+      key: z.enum(['github', 'linkedin', 'mail', 'rss']),
+      label: z.string(),
+      href: z.string(),
+    }),
+  ),
+  about: z.object({
+    heading: z.string().min(1),
+    intro: z.string(),
+    sections: z.array(
+      z.object({
+        heading: z.string(),
+        body: z.string(),
+      }),
+    ),
+  }),
+});
+
+const data = profileSchema.parse(profile);
+
+const socials: Social[] = data.socials.map((social) =>
+  social.key === 'mail'
+    ? { ...social, href: `mailto:${data.email}` }
+    : social,
+);
+
+export const site: Site = {
+  ...data,
+  socials,
   nav: [
     { label: 'Home', href: '/' },
     { label: 'Projects', href: '/projects' },
     { label: 'Writing', href: '/writing' },
     { label: 'About', href: '/about' },
-  ] satisfies NavItem[],
-
-  /** Full footer navigation */
+  ],
   footerNav: [
     { label: 'Home', href: '/' },
     { label: 'About', href: '/about' },
     { label: 'Projects', href: '/projects' },
     { label: 'Writing', href: '/writing' },
-  ] satisfies NavItem[],
-
-  socials: [
-    { key: 'github', label: 'GitHub', href: 'https://github.com' },
-    { key: 'linkedin', label: 'LinkedIn', href: 'https://linkedin.com' },
-    { key: 'mail', label: 'Email', href: 'mailto:you@example.com' },
-    { key: 'rss', label: 'RSS', href: '/rss.xml' },
-  ] satisfies Social[],
-} as const;
+  ],
+};

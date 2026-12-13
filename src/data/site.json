@@ -1,0 +1,54 @@
+{
+  "name": "Joel",
+  "role": "Software Engineer",
+  "location": "Kochi",
+  "tagline": "I build thoughtful things for the web.",
+  "description": "A developer portfolio template — placeholder content, ready to make your own.",
+  "email": "kallarackaljoyalj@gmail.com",
+  "url": "https://example.com",
+  "footerNote": "© [Your Name]. Built with Astro.",
+  "socials": [
+    {
+      "key": "github",
+      "label": "GitHub",
+      "href": "https://github.com"
+    },
+    {
+      "key": "linkedin",
+      "label": "LinkedIn",
+      "href": "https://linkedin.com"
+    },
+    {
+      "key": "mail",
+      "label": "Email",
+      "href": "mailto:kallarackaljoyalj@gmail.com"
+    },
+    {
+      "key": "rss",
+      "label": "RSS",
+      "href": "/rss.xml"
+    }
+  ],
+  "about": {
+    "heading": "Pushing pixels (non-derogatory).",
+    "intro": "My name is <strong>{{name}}</strong>. I design and build digital interfaces — mostly for the web, and often involving design systems. I like making tidy work of messes, deleting code, and building software that looks and functions well.",
+    "sections": [
+      {
+        "heading": "What I do",
+        "body": "I currently work as a {{roleLower}}, where I spend my days exploring problems, evaluating solutions, and building things — the build in turn informing even more design decisions. I enjoy doing a little bit of everything: from the first sketch to the last commit.\n\nI've worked under titles like \"Product Engineer\", \"UX Engineer\", and more recently \"Design Engineer\". The names and tools change, but the work stays remarkably constant."
+      },
+      {
+        "heading": "How I got here",
+        "body": "I've been designing and coding for the web since around 2007, when my favorite website shut down without warning. I wanted the replacement to look nicer, so I spent evenings learning CSS. This was before flexbox, and it was tedious — and I loved it.\n\nI owe my career to the fact that the web, unlike most platforms, lets anyone right-click and \"view source\". Peeking under the hood still feels like a superpower. <em>This site is a small homage to that.</em>"
+      },
+      {
+        "heading": "Where I am",
+        "body": "I'm based in {{location}}. I'd like to spend the rest of my life in places where I can bike, walk, and take a train wherever I need to go."
+      },
+      {
+        "heading": "Off the clock",
+        "body": "Away from screens I like to read, take long walks, and collect very large houseplants. I'm slowly learning to make things with my hands that don't require a keyboard."
+      }
+    ]
+  }
+}

@@ -20,16 +20,78 @@ interface Post {
 
 interface Upload {
   name: string;
-  handle: FileSystemFileHandle;
   url: string;
 }
 
-const PROJECTS_DIR = ['src', 'content', 'projects'];
-const WRITING_DIR = ['src', 'content', 'writing'];
-const UPLOADS_DIR = ['public', 'images', 'uploads'];
+type SocialKey = 'github' | 'linkedin' | 'mail' | 'rss';
+
+interface Social {
+  key: SocialKey;
+  label: string;
+  href: string;
+}
+
+interface AboutSection {
+  heading: string;
+  body: string;
+}
+
+interface SiteData {
+  name: string;
+  role: string;
+  location: string;
+  tagline: string;
+  description: string;
+  email: string;
+  url: string;
+  footerNote: string;
+  socials: Social[];
+  about: {
+    heading: string;
+    intro: string;
+    sections: AboutSection[];
+  };
+  [key: string]: unknown;
+}
+
+interface ProfileDraft {
+  name: string;
+  role: string;
+  location: string;
+  tagline: string;
+  description: string;
+  email: string;
+  url: string;
+  footerNote: string;
+  github: string;
+  linkedin: string;
+  about: {
+    heading: string;
+    intro: string;
+    sections: AboutSection[];
+  };
+}
+
+interface ContentResponse {
+  projects: { id: string; text: string }[];
+  posts: { id: string; text: string }[];
+  uploads: { name: string; url: string }[];
+  site: string;
+}
+
+const PROJECTS_DIR = 'src/content/projects';
+const WRITING_DIR = 'src/content/writing';
+const UPLOADS_DIR = 'public/images/uploads';
+const SITE_PATH = 'src/data/site.json';
+
+const localError = document.querySelector<HTMLElement>('#local-error')!;
+const localBar = document.querySelector<HTMLElement>('#local-bar')!;
+const connectionEl = document.querySelector<HTMLElement>('#connection')!;
+const refreshBtn = document.querySelector<HTMLButtonElement>('#refresh')!;
 
 const projectForm = document.querySelector<HTMLFormElement>('#project-form')!;
 const postForm = document.querySelector<HTMLFormElement>('#post-form')!;
+const profileForm = document.querySelector<HTMLFormElement>('#profile-form')!;
 const projectsList = document.querySelector<HTMLUListElement>('#projects-list')!;
 const postsList = document.querySelector<HTMLUListElement>('#posts-list')!;
 const projectsEmpty = document.querySelector<HTMLElement>('#projects-empty')!;
@@ -37,10 +99,6 @@ const postsEmpty = document.querySelector<HTMLElement>('#posts-empty')!;
 const uploadsGrid = document.querySelector<HTMLElement>('#uploads-grid')!;
 const uploadsEmpty = document.querySelector<HTMLElement>('#uploads-empty')!;
 const workspace = document.querySelector<HTMLElement>('#workspace')!;
-const connectBtn = document.querySelector<HTMLButtonElement>('#connect')!;
-const refreshBtn = document.querySelector<HTMLButtonElement>('#refresh')!;
-const connectionEl = document.querySelector<HTMLElement>('#connection')!;
-const hintEl = document.querySelector<HTMLElement>('#hint')!;
 const statusEl = document.querySelector<HTMLElement>('#status')!;
 const countProjects = document.querySelector<HTMLElement>('#count-projects')!;
 const countWriting = document.querySelector<HTMLElement>('#count-writing')!;
@@ -49,15 +107,17 @@ const projectFile = document.querySelector<HTMLElement>('#project-file')!;
 const postFile = document.querySelector<HTMLElement>('#post-file')!;
 const projectFormTitle = document.querySelector<HTMLElement>('#project-form-title')!;
 const postFormTitle = document.querySelector<HTMLElement>('#post-form-title')!;
+const profileFile = document.querySelector<HTMLElement>('#profile-file')!;
+const aboutSections = document.querySelector<HTMLElement>('#about-sections')!;
+const addSectionBtn = document.querySelector<HTMLButtonElement>('#add-section')!;
 const uploadInput = document.querySelector<HTMLInputElement>('#upload-input')!;
 const uploadButton = document.querySelector<HTMLButtonElement>('#upload-button')!;
 const dropzone = document.querySelector<HTMLElement>('#dropzone')!;
 
-let root: FileSystemDirectoryHandle | null = null;
-let savedRoot: FileSystemDirectoryHandle | null = null;
 let projects: Project[] = [];
 let posts: Post[] = [];
 let uploads: Upload[] = [];
+let siteData: SiteData | null = null;
 let editingProjectId: string | null = null;
 let editingPostId: string | null = null;
 let toastTimer: number | undefined;
@@ -69,11 +129,13 @@ function toast(message: string, isError = false): void {
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     statusEl.hidden = true;
-  }, 4000);
+  }, 5000);
 }
 
-function setConnection(text: string): void {
-  connectionEl.textContent = text;
+function errorMessage(error: unknown): string {
+  if (error instanceof TypeError) return 'Could not reach the local editor API.';
+  if (error instanceof Error) return error.message;
+  return String(error);
 }
 
 function slugify(value: string): string {
@@ -114,123 +176,39 @@ function setField(form: HTMLFormElement, name: string, value: string): void {
   }
 }
 
-async function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open('portfolio-admin', 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains('handles')) {
-        req.result.createObjectStore('handles');
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function idbGet<T>(key: string): Promise<T | undefined> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction('handles', 'readonly').objectStore('handles').get(key);
-    req.onsuccess = () => resolve(req.result as T | undefined);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function idbSet(key: string, value: unknown): Promise<void> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('handles', 'readwrite');
-    tx.objectStore('handles').put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function getDirectory(
-  base: FileSystemDirectoryHandle,
-  parts: string[],
-  create = false,
-): Promise<FileSystemDirectoryHandle> {
-  let dir = base;
-  for (const part of parts) {
-    dir = await dir.getDirectoryHandle(part, { create });
+function encodeBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
-  return dir;
+  return btoa(binary);
 }
 
-async function getFileByPath(
-  base: FileSystemDirectoryHandle,
-  path: string,
-): Promise<FileSystemFileHandle> {
-  const parts = path.split('/');
-  const name = parts.pop()!;
-  const dir = await getDirectory(base, parts);
-  return dir.getFileHandle(name);
-}
+async function localRequest<T>(action: string, body?: unknown): Promise<T> {
+  const response = await fetch(`/__admin/${action}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: 'no-store',
+  });
 
-async function writeText(path: string, text: string): Promise<void> {
-  if (!root) return;
-  const parts = path.split('/');
-  const name = parts.pop()!;
-  const dir = await getDirectory(root, parts, true);
-  const handle = await dir.getFileHandle(name, { create: true });
-  const writable = await handle.createWritable();
-  await writable.write(text);
-  await writable.close();
-}
-
-async function writeBlob(path: string, blob: Blob): Promise<void> {
-  if (!root) return;
-  const parts = path.split('/');
-  const name = parts.pop()!;
-  const dir = await getDirectory(root, parts, true);
-  const handle = await dir.getFileHandle(name, { create: true });
-  const writable = await handle.createWritable();
-  await writable.write(blob);
-  await writable.close();
-}
-
-async function deleteFile(path: string): Promise<void> {
-  if (!root) return;
-  const parts = path.split('/');
-  const name = parts.pop()!;
-  const dir = await getDirectory(root, parts);
-  await dir.removeEntry(name);
-}
-
-async function looksLikeProjectRoot(handle: FileSystemDirectoryHandle): Promise<boolean> {
+  let data: unknown = null;
   try {
-    await getDirectory(handle, PROJECTS_DIR);
-    await getDirectory(handle, WRITING_DIR);
-    return true;
+    data = await response.json();
   } catch {
-    return false;
+    // The API should always return JSON; keep the status fallback below.
   }
-}
 
-async function ensurePermission(
-  handle: FileSystemDirectoryHandle,
-): Promise<boolean> {
-  const options: FileSystemPermissionMode = 'readwrite';
-  if ((await handle.queryPermission({ mode: options })) === 'granted') return true;
-  return (await handle.requestPermission({ mode: options })) === 'granted';
-}
-
-async function readProjects(): Promise<Project[]> {
-  if (!root) return [];
-  const dir = await getDirectory(root, PROJECTS_DIR);
-  const found: Project[] = [];
-  for await (const [name, handle] of (dir as any).entries()) {
-    if (handle.kind !== 'file' || !name.endsWith('.json')) continue;
-    try {
-      const raw = await (await (handle as FileSystemFileHandle).getFile()).text();
-      const data = JSON.parse(raw) as Omit<Project, 'id'>;
-      found.push({ id: name.replace(/\.json$/, ''), ...data });
-    } catch {
-      // Ignore malformed files; they will not appear in the list.
-    }
+  if (!response.ok) {
+    const message =
+      data && typeof data === 'object' && 'error' in data
+        ? String((data as { error: unknown }).error)
+        : `Local editor error ${response.status}`;
+    throw new Error(message);
   }
-  return found.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+
+  return data as T;
 }
 
 function parsePost(id: string, raw: string): Post | null {
@@ -264,47 +242,26 @@ function parsePost(id: string, raw: string): Post | null {
   };
 }
 
-async function readPosts(): Promise<Post[]> {
-  if (!root) return [];
-  const dir = await getDirectory(root, WRITING_DIR);
-  const found: Post[] = [];
-  for await (const [name, handle] of (dir as any).entries()) {
-    if (handle.kind !== 'file' || !name.endsWith('.md')) continue;
+function parseProjects(entries: { id: string; text: string }[]): Project[] {
+  const parsed = entries.map(({ id, text }) => {
     try {
-      const raw = await (await (handle as FileSystemFileHandle).getFile()).text();
-      const post = parsePost(name.replace(/\.md$/, ''), raw);
-      if (post) found.push(post);
+      const data = JSON.parse(text) as Omit<Project, 'id'>;
+      return { id, ...data };
     } catch {
-      // Ignore unreadable files.
+      return null;
     }
-  }
-  return found.sort((a, b) => b.date.localeCompare(a.date));
+  });
+
+  return parsed
+    .filter((project): project is Project => project !== null)
+    .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }
 
-function revokeUploadUrls(): void {
-  for (const upload of uploads) URL.revokeObjectURL(upload.url);
-  uploads = [];
-}
-
-async function readUploads(): Promise<void> {
-  revokeUploadUrls();
-  if (!root) {
-    renderUploads();
-    return;
-  }
-  const dir = await getDirectory(root, UPLOADS_DIR, true);
-  for await (const [name, handle] of (dir as any).entries()) {
-    if (handle.kind !== 'file' || name === '.gitkeep') continue;
-    const file = await (handle as FileSystemFileHandle).getFile();
-    if (!file.type.startsWith('image/')) continue;
-    uploads.push({
-      name,
-      handle: handle as FileSystemFileHandle,
-      url: URL.createObjectURL(file),
-    });
-  }
-  uploads.sort((a, b) => a.name.localeCompare(b.name));
-  renderUploads();
+function parsePosts(entries: { id: string; text: string }[]): Post[] {
+  return entries
+    .map(({ id, text }) => parsePost(id, text))
+    .filter((post): post is Post => post !== null)
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function renderProjects(): void {
@@ -406,11 +363,11 @@ function renderUploads(): void {
     remove.addEventListener('click', async () => {
       if (!confirm(`Delete ${upload.name}?`)) return;
       try {
-        await deleteFile(`public/images/uploads/${upload.name}`);
-        await readUploads();
-        toast(`Deleted ${upload.name}`);
+        await localRequest('delete', { kind: 'upload', id: upload.name });
+        await loadAll();
+        toast('Image deleted');
       } catch (error) {
-        toast(`Delete failed: ${String(error)}`, true);
+        toast(`Delete failed: ${errorMessage(error)}`, true);
       }
     });
 
@@ -424,7 +381,7 @@ function renderUploads(): void {
 function openProject(project: Project): void {
   editingProjectId = project.id;
   projectFormTitle.textContent = 'Edit project';
-  projectFile.textContent = `src/content/projects/${project.id}.json`;
+  projectFile.textContent = `${PROJECTS_DIR}/${project.id}.json`;
   setField(projectForm, 'title', project.title);
   setField(projectForm, 'year', String(project.year));
   setField(projectForm, 'order', String(project.order));
@@ -451,14 +408,13 @@ function newProject(): void {
   setField(projectForm, 'color2', '#3b5bdb');
   projectForm.hidden = false;
   renderProjects();
-  setField(projectForm, 'title', '');
   (projectForm.elements.namedItem('title') as HTMLInputElement | null)?.focus();
 }
 
 function openPost(post: Post): void {
   editingPostId = post.id;
   postFormTitle.textContent = 'Edit post';
-  postFile.textContent = `src/content/writing/${post.id}.md`;
+  postFile.textContent = `${WRITING_DIR}/${post.id}.md`;
   setField(postForm, 'title', post.title);
   setField(postForm, 'date', post.date);
   setField(postForm, 'category', post.category);
@@ -478,6 +434,149 @@ function newPost(): void {
   postForm.hidden = false;
   renderPosts();
   (postForm.elements.namedItem('title') as HTMLInputElement | null)?.focus();
+}
+
+function addSectionRow(section: AboutSection = { heading: '', body: '' }): void {
+  const row = document.createElement('div');
+  row.className = 'section-row';
+
+  const headingLabel = document.createElement('label');
+  headingLabel.append('Section heading');
+  const headingInput = document.createElement('input');
+  headingInput.type = 'text';
+  headingInput.className = 'section-heading';
+  headingInput.value = section.heading;
+  headingInput.autocomplete = 'off';
+  headingLabel.append(headingInput);
+
+  const bodyLabel = document.createElement('label');
+  bodyLabel.append('Body');
+  const bodyInput = document.createElement('textarea');
+  bodyInput.className = 'section-body';
+  bodyInput.rows = 5;
+  bodyInput.value = section.body;
+  bodyLabel.append(bodyInput);
+
+  const actions = document.createElement('div');
+  actions.className = 'section-row-actions';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'btn btn-danger small';
+  remove.textContent = 'Remove section';
+  remove.addEventListener('click', () => row.remove());
+  actions.append(remove);
+
+  row.append(headingLabel, bodyLabel, actions);
+  aboutSections.append(row);
+}
+
+function collectSections(): AboutSection[] {
+  return Array.from(aboutSections.querySelectorAll<HTMLElement>('.section-row'))
+    .map((row) => ({
+      heading:
+        row.querySelector<HTMLInputElement>('.section-heading')?.value.trim() ??
+        '',
+      body:
+        row.querySelector<HTMLTextAreaElement>('.section-body')?.value.trim() ??
+        '',
+    }))
+    .filter((section) => section.heading || section.body);
+}
+
+function socialHref(key: SocialKey): string {
+  return siteData?.socials?.find((social) => social.key === key)?.href ?? '';
+}
+
+function renderProfile(): void {
+  if (!siteData) {
+    profileForm.hidden = true;
+    return;
+  }
+
+  const about = siteData.about ?? { heading: '', intro: '', sections: [] };
+
+  profileFile.textContent = SITE_PATH;
+  setField(profileForm, 'name', siteData.name ?? '');
+  setField(profileForm, 'role', siteData.role ?? '');
+  setField(profileForm, 'location', siteData.location ?? '');
+  setField(profileForm, 'email', siteData.email ?? '');
+  setField(profileForm, 'url', siteData.url ?? '');
+  setField(profileForm, 'tagline', siteData.tagline ?? '');
+  setField(profileForm, 'description', siteData.description ?? '');
+  setField(profileForm, 'footerNote', siteData.footerNote ?? '');
+  setField(profileForm, 'github', socialHref('github'));
+  setField(profileForm, 'linkedin', socialHref('linkedin'));
+  setField(profileForm, 'aboutHeading', about.heading);
+  setField(profileForm, 'aboutIntro', about.intro);
+
+  aboutSections.replaceChildren();
+  for (const section of about.sections ?? []) addSectionRow(section);
+
+  profileForm.hidden = false;
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function readProfileForm(): ProfileDraft | null {
+  const name = getField(profileForm, 'name').trim();
+  const role = getField(profileForm, 'role').trim();
+  const location = getField(profileForm, 'location').trim();
+  const email = getField(profileForm, 'email').trim();
+  const url = getField(profileForm, 'url').trim();
+  const github = getField(profileForm, 'github').trim();
+  const linkedin = getField(profileForm, 'linkedin').trim();
+  const aboutHeading = getField(profileForm, 'aboutHeading').trim();
+  const sections = collectSections();
+
+  if (!name || !role || !location || !aboutHeading) {
+    toast('Name, role, location, and About heading are required', true);
+    return null;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    toast('Enter a valid email address', true);
+    return null;
+  }
+  if (!isHttpUrl(url)) {
+    toast('Site URL must be a full http(s) URL', true);
+    return null;
+  }
+  if (!isHttpUrl(github)) {
+    toast('GitHub URL must be a full http(s) URL', true);
+    return null;
+  }
+  if (!isHttpUrl(linkedin)) {
+    toast('LinkedIn URL must be a full http(s) URL', true);
+    return null;
+  }
+  if (sections.some((section) => !section.heading)) {
+    toast('Every About section needs a heading', true);
+    return null;
+  }
+
+  return {
+    name,
+    role,
+    location,
+    tagline: getField(profileForm, 'tagline').trim(),
+    description: getField(profileForm, 'description').trim(),
+    email,
+    url,
+    footerNote: getField(profileForm, 'footerNote').trim(),
+    github,
+    linkedin,
+    about: {
+      heading: aboutHeading,
+      intro: getField(profileForm, 'aboutIntro').trim(),
+      sections,
+    },
+  };
 }
 
 function readProjectForm(): Project | null {
@@ -507,10 +606,7 @@ function readProjectForm(): Project | null {
     category,
     href: getField(projectForm, 'href').trim() || '#',
     description,
-    colors: [
-      getField(projectForm, 'color1'),
-      getField(projectForm, 'color2'),
-    ],
+    colors: [getField(projectForm, 'color1'), getField(projectForm, 'color2')],
     order,
   };
 }
@@ -559,80 +655,145 @@ function serializePost(post: Post): string {
 }
 
 async function saveProject(): Promise<void> {
-  if (!root) return;
   const data = readProjectForm();
   if (!data) return;
 
-  const taken = new Set(projects.map((p) => p.id));
-  const id = editingProjectId ?? uniqueId(slugify(data.title), taken);
-  const record: Project = { ...data, id };
-  const path = `src/content/projects/${id}.json`;
+  const current = editingProjectId;
+  const taken = new Set(projects.map((project) => project.id));
+  const id = current ?? uniqueId(slugify(data.title), taken);
+  const payload = {
+    title: data.title,
+    year: data.year,
+    category: data.category,
+    href: data.href,
+    description: data.description,
+    colors: data.colors,
+    order: data.order,
+  };
 
   try {
-    const { id: _id, ...fileData } = record;
-    await writeText(path, `${JSON.stringify(fileData, null, 2)}\n`);
+    await localRequest('save', {
+      kind: 'project',
+      id,
+      content: `${JSON.stringify(payload, null, 2)}\n`,
+    });
     editingProjectId = id;
     await loadAll();
-    const saved = projects.find((p) => p.id === id);
+    const saved = projects.find((project) => project.id === id);
     if (saved) openProject(saved);
-    toast(`Saved ${path}`);
+    toast('Saved to disk — commit with Git when ready');
   } catch (error) {
-    toast(`Save failed: ${String(error)}`, true);
+    toast(`Save failed: ${errorMessage(error)}`, true);
   }
 }
 
 async function savePost(): Promise<void> {
-  if (!root) return;
   const data = readPostForm();
   if (!data) return;
 
-  const taken = new Set(posts.map((p) => p.id));
-  const id = editingPostId ?? uniqueId(slugify(data.title), taken);
-  const record: Post = { ...data, id };
-  const path = `src/content/writing/${id}.md`;
+  const current = editingPostId;
+  const taken = new Set(posts.map((post) => post.id));
+  const id = current ?? uniqueId(slugify(data.title), taken);
 
   try {
-    await writeText(path, serializePost(record));
+    await localRequest('save', {
+      kind: 'post',
+      id,
+      content: serializePost({ ...data, id }),
+    });
     editingPostId = id;
     await loadAll();
-    const saved = posts.find((p) => p.id === id);
+    const saved = posts.find((post) => post.id === id);
     if (saved) openPost(saved);
-    toast(`Saved ${path}`);
+    toast('Saved to disk — commit with Git when ready');
   } catch (error) {
-    toast(`Save failed: ${String(error)}`, true);
+    toast(`Save failed: ${errorMessage(error)}`, true);
+  }
+}
+
+async function saveProfile(): Promise<void> {
+  if (!siteData) {
+    toast('Profile is not loaded yet', true);
+    return;
+  }
+
+  const draft = readProfileForm();
+  if (!draft) return;
+
+  const socials = (siteData.socials ?? []).map((social) => ({ ...social }));
+  const setSocial = (key: SocialKey, label: string, href: string) => {
+    const existing = socials.find((social) => social.key === key);
+    if (existing) {
+      existing.href = href;
+    } else {
+      socials.push({ key, label, href });
+    }
+  };
+  setSocial('github', 'GitHub', draft.github);
+  setSocial('linkedin', 'LinkedIn', draft.linkedin);
+  setSocial('mail', 'Email', `mailto:${draft.email}`);
+
+  const next: SiteData = {
+    ...siteData,
+    name: draft.name,
+    role: draft.role,
+    location: draft.location,
+    tagline: draft.tagline,
+    description: draft.description,
+    email: draft.email,
+    url: draft.url,
+    footerNote: draft.footerNote,
+    socials,
+    about: draft.about,
+  };
+
+  try {
+    await localRequest('save', {
+      kind: 'site',
+      content: `${JSON.stringify(next, null, 2)}\n`,
+    });
+    await loadAll();
+    toast('Saved to disk — commit with Git when ready');
+  } catch (error) {
+    toast(`Save failed: ${errorMessage(error)}`, true);
   }
 }
 
 async function deleteProject(): Promise<void> {
-  if (!root || !editingProjectId) return;
-  if (!confirm(`Delete src/content/projects/${editingProjectId}.json?`)) return;
+  if (!editingProjectId) return;
+  const project = projects.find((item) => item.id === editingProjectId);
+  if (!project) return;
+  if (!confirm(`Delete ${PROJECTS_DIR}/${project.id}.json?`)) return;
+
   try {
-    await deleteFile(`src/content/projects/${editingProjectId}.json`);
+    await localRequest('delete', { kind: 'project', id: project.id });
     editingProjectId = null;
     projectForm.hidden = true;
     await loadAll();
     toast('Project deleted');
   } catch (error) {
-    toast(`Delete failed: ${String(error)}`, true);
+    toast(`Delete failed: ${errorMessage(error)}`, true);
   }
 }
 
 async function deletePost(): Promise<void> {
-  if (!root || !editingPostId) return;
-  if (!confirm(`Delete src/content/writing/${editingPostId}.md?`)) return;
+  if (!editingPostId) return;
+  const post = posts.find((item) => item.id === editingPostId);
+  if (!post) return;
+  if (!confirm(`Delete ${WRITING_DIR}/${post.id}.md?`)) return;
+
   try {
-    await deleteFile(`src/content/writing/${editingPostId}.md`);
+    await localRequest('delete', { kind: 'post', id: post.id });
     editingPostId = null;
     postForm.hidden = true;
     await loadAll();
     toast('Post deleted');
   } catch (error) {
-    toast(`Delete failed: ${String(error)}`, true);
+    toast(`Delete failed: ${errorMessage(error)}`, true);
   }
 }
 
 async function uploadFiles(files: FileList | File[]): Promise<void> {
-  if (!root) return;
   const list = Array.from(files).filter((file) => file.type.startsWith('image/'));
   if (list.length === 0) {
     toast('Choose image files to upload', true);
@@ -640,9 +801,6 @@ async function uploadFiles(files: FileList | File[]): Promise<void> {
   }
 
   try {
-    const dir = await getDirectory(root, UPLOADS_DIR, true);
-    const existing = new Set(uploads.map((u) => u.name));
-
     for (const file of list) {
       const dot = file.name.lastIndexOf('.');
       const base = slugify(dot > 0 ? file.name.slice(0, dot) : file.name) || 'image';
@@ -659,94 +817,36 @@ async function uploadFiles(files: FileList | File[]): Promise<void> {
 
       let name = `${base}${ext}`;
       let n = 2;
-      while (existing.has(name)) name = `${base}-${n++}${ext}`;
+      while (uploads.some((upload) => upload.name === name)) {
+        name = `${base}-${n++}${ext}`;
+      }
 
-      const handle = await dir.getFileHandle(name, { create: true });
-      const writable = await handle.createWritable();
-      await writable.write(file);
-      await writable.close();
-      existing.add(name);
-      toast(`Uploaded /images/uploads/${name}`);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await localRequest('upload', { name, data: encodeBase64(bytes) });
+      uploads.push({ name, url: '' });
+      toast(`Saved ${UPLOADS_DIR}/${name} to disk`);
     }
 
-    await readUploads();
+    await loadAll();
   } catch (error) {
-    toast(`Upload failed: ${String(error)}`, true);
+    toast(`Upload failed: ${errorMessage(error)}`, true);
   }
 }
 
 async function loadAll(): Promise<void> {
-  if (!root) return;
-  try {
-    projects = await readProjects();
-    posts = await readPosts();
-    await readUploads();
-    renderProjects();
-    renderPosts();
-  } catch (error) {
-    toast(`Could not read the folder: ${String(error)}`, true);
-  }
-}
+  const data = await localRequest<ContentResponse>('content');
+  projects = parseProjects(data.projects);
+  posts = parsePosts(data.posts);
+  uploads = data.uploads.map((upload) => ({
+    name: upload.name,
+    url: upload.url,
+  }));
+  siteData = JSON.parse(data.site) as SiteData;
 
-async function activate(handle: FileSystemDirectoryHandle): Promise<void> {
-  if (!(await looksLikeProjectRoot(handle))) {
-    setConnection('That folder is not the portfolio root');
-    toast('Choose the folder that contains package.json and src/', true);
-    return;
-  }
-
-  root = handle;
-  savedRoot = handle;
-  try {
-    await idbSet('root', handle);
-  } catch {
-    // Persistence is best-effort; editing still works this session.
-  }
-
-  workspace.hidden = false;
-  refreshBtn.hidden = false;
-  connectBtn.textContent = 'Change folder';
-  setConnection(`Connected to “${handle.name}”`);
-  hintEl.hidden = true;
-  await loadAll();
-}
-
-async function connect(): Promise<void> {
-  if (!('showDirectoryPicker' in window)) {
-    toast('This editor needs Chrome or Edge', true);
-    return;
-  }
-
-  if (savedRoot && !root) {
-    try {
-      if (await ensurePermission(savedRoot)) {
-        await activate(savedRoot);
-        return;
-      }
-    } catch {
-      // Fall through to the picker.
-    }
-  }
-
-  try {
-    const handle = (await (
-      window as unknown as {
-        showDirectoryPicker: (options: {
-          id: string;
-          mode: FileSystemPermissionMode;
-        }) => Promise<FileSystemDirectoryHandle>;
-      }
-    ).showDirectoryPicker({ id: 'portfolio-admin', mode: 'readwrite' }))!;
-    if (!(await ensurePermission(handle))) {
-      toast('Folder permission was not granted', true);
-      return;
-    }
-    await activate(handle);
-  } catch (error) {
-    if ((error as DOMException).name !== 'AbortError') {
-      toast(`Could not open the folder: ${String(error)}`, true);
-    }
-  }
+  renderProfile();
+  renderProjects();
+  renderPosts();
+  renderUploads();
 }
 
 function selectTab(name: string): void {
@@ -760,14 +860,22 @@ function selectTab(name: string): void {
   }
 }
 
-connectBtn.addEventListener('click', () => void connect());
 refreshBtn.addEventListener('click', async () => {
-  await loadAll();
-  toast('Reloaded from disk');
+  try {
+    await loadAll();
+    toast('Reloaded from disk');
+  } catch (error) {
+    toast(`Could not reload: ${errorMessage(error)}`, true);
+  }
 });
 
 document.querySelector('#new-project')?.addEventListener('click', newProject);
 document.querySelector('#new-post')?.addEventListener('click', newPost);
+profileForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void saveProfile();
+});
+addSectionBtn.addEventListener('click', () => addSectionRow());
 projectForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void saveProject();
@@ -810,7 +918,6 @@ dropzone.addEventListener('drop', (event) => {
   if (event.dataTransfer?.files) void uploadFiles(event.dataTransfer.files);
 });
 
-// Never let a stray drop navigate away from the editor.
 window.addEventListener('dragover', (event) => {
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
 });
@@ -819,25 +926,14 @@ window.addEventListener('drop', (event) => {
 });
 
 async function init(): Promise<void> {
-  if (!('showDirectoryPicker' in window)) {
-    hintEl.textContent =
-      'This editor needs Chrome or Edge. It saves files directly to your computer, with no account or login.';
-    connectBtn.disabled = true;
-    return;
-  }
-
   try {
-    const handle = await idbGet<FileSystemDirectoryHandle>('root');
-    if (!handle) return;
-    savedRoot = handle;
-    if ((await handle.queryPermission({ mode: 'readwrite' })) === 'granted') {
-      await activate(handle);
-    } else {
-      setConnection('Folder remembered — reconnect to continue');
-      connectBtn.textContent = 'Reconnect folder';
-    }
+    await loadAll();
+    connectionEl.textContent = 'Editing local files';
+    localBar.hidden = false;
+    workspace.hidden = false;
   } catch {
-    // No remembered folder; the welcome state is already shown.
+    localError.hidden = false;
+    connectionEl.textContent = 'Local editor unavailable';
   }
 }
 

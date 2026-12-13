@@ -76,7 +76,8 @@ All content is **placeholder** and meant to be replaced. See
 - Sticky, blurred header with active-link state (`aria-current="page"`).
 - Footer with navigation, social icons, a demo subscribe form, and a banner line.
 - RSS 2.0 feed generated from the writing collection.
-- Built-in local content editor at `/admin/` for projects, posts, and image uploads (Chrome/Edge).
+- Built-in content editor at `/admin/` that writes profile/bio, projects, posts, and images
+  directly to the project files while the Astro dev server runs (no token or CMS).
 - Custom SVG favicon.
 
 ### Commit Runner (hero game)
@@ -102,14 +103,14 @@ All content is **placeholder** and meant to be replaced. See
 | Styling | Hand-written CSS with custom-property design tokens; scoped component styles |
 | Game rendering | Canvas 2D + `requestAnimationFrame` (no libraries) |
 | Icons | Inline SVG (`src/components/Icon.astro`) |
-| Content | Astro Content Collections (`glob` loader + Zod) for projects and writing |
-| Admin UI | Custom `/admin/` editor using the File System Access API (no CMS or account) |
+| Content | JSON profile + About data (`src/data/site.json`), plus Astro Content Collections (`glob` loader + Zod) for projects and writing |
+| Admin UI | Custom `/admin/` editor backed by a dev-only Vite middleware that reads/writes local files (no token, CMS, or database) |
 | Build output | Fully static HTML/CSS/JS in `dist/` |
 | Runtime dependencies | Only `astro` |
 
 There are **no** UI frameworks, CSS frameworks, icon packages, or game engines. The only
-dependency in `package.json` is Astro; the admin editor is hand-written TypeScript that
-writes to the local repository through the browser.
+dependency in `package.json` is Astro; the admin editor is hand-written TypeScript plus a
+small dev-only Vite middleware (`scripts/admin-dev-server.mjs`) that writes local files.
 
 > Note: `package.json` currently declares `"astro": "latest"`, so a fresh `npm install`
 > may pull a newer Astro than `7.4.14`. The project was built and verified against
@@ -163,9 +164,11 @@ npm run build
 npm run preview
 ```
 
-To edit your details, open `src/data/site.ts` first (name, role, email, socials, nav).
-Projects live in `src/content/projects/` and posts in `src/content/writing/`; you can edit
-those files directly or use the admin UI at `http://localhost:4321/admin/`. See
+To edit your details, open `src/data/site.json` (name, role, email, socials, About prose),
+or use the Profile tab in the admin UI. Projects live in `src/content/projects/` and posts
+in `src/content/writing/`; you can edit those files directly or use the admin UI at
+`http://localhost:4321/admin/` while `npm run dev` is running. Saves write to disk
+immediately; commit them with Git when you are ready. See
 [Content management](#11-content-management).
 
 ---
@@ -193,9 +196,10 @@ Changed the default port? Pass Astro flags, e.g. `npm run dev -- --port 4322`.
 portfolio2/
 ├── public/
 │   ├── images/
-│   │   └── uploads/                # Images uploaded through the admin (committed)
+│   │   └── uploads/                # Images uploaded through the local admin
 │   └── favicon.svg                 # Static, copied to dist/ as-is
 ├── scripts/
+│   ├── admin-dev-server.mjs        # Dev-only Vite middleware for local file saves
 │   └── check-docs.mjs              # README anchor/path/code-fence validator
 ├── src/
 │   ├── components/
@@ -211,7 +215,8 @@ portfolio2/
 │   │   └── writing/                # One Markdown file per post
 │   ├── content.config.ts           # Collections + Zod schemas
 │   ├── data/
-│   │   └── site.ts                 # Site identity, nav, socials
+│   │   ├── site.json                # Profile + About content (edited by /admin/)
+│   │   └── site.ts                  # Validates site.json, adds nav, exports types
 │   ├── games/
 │   │   └── commit-runner.ts        # Canvas game engine (typed)
 │   ├── layouts/
@@ -229,7 +234,7 @@ portfolio2/
 │   │       ├── [slug].astro        # Dynamic post page
 │   │       └── index.astro         # Writing index
 │   ├── scripts/
-│   │   └── admin.ts                # /admin/ editor logic (File System Access API)
+│   │   └── admin.ts                # /admin/ editor logic (local file API)
 │   └── styles/
 │       ├── global.css              # Reset, base, helpers, ripple, reduced motion
 │       └── tokens.css              # Design tokens (light + dark)
@@ -256,11 +261,15 @@ Generated / ignored (not committed):
 
 ```js
 import { defineConfig } from 'astro/config';
+import { localAdmin } from './scripts/admin-dev-server.mjs';
 
 export default defineConfig({
   site: 'https://example.com',
   build: {
     format: 'directory',
+  },
+  vite: {
+    plugins: [localAdmin()],
   },
 });
 ```
@@ -269,6 +278,21 @@ export default defineConfig({
   and the RSS feed links. **Change `https://example.com` to your real domain.**
 - **`build.format: 'directory'`**: emits `about/index.html` (URL `/about/`) instead of
   `about.html`. Enables clean, extension-less URLs on static hosts.
+- **`vite.plugins: [localAdmin()]`**: registers the dev-only editor API. The plugin uses
+  `apply: 'serve'`, so it is absent from `npm run build` and does nothing in production.
+
+### Local admin API (`scripts/admin-dev-server.mjs`)
+
+- Provides `GET /__admin/content`, `POST /__admin/save`, `POST /__admin/delete`, and
+  `POST /__admin/upload` while the dev server runs.
+- Reads and writes `src/data/site.json`, `src/content/projects/`,
+  `src/content/writing/`, and `public/images/uploads/` in the project root.
+- Loopback-only, with a 15 MB request limit, slug allowlists, and JSON validation for site
+  and project saves.
+- `PORTFOLIO_ADMIN_ROOT` overrides the write root (used by the headless admin test) without
+  changing the site being served.
+- It is development tooling, not a deployed backend: there is no authentication because it
+  only accepts localhost requests.
 
 ### `tsconfig.json`
 
@@ -305,7 +329,8 @@ pnpm-debug.log*
 - `public/favicon.svg` — a small dark rounded square with a gold star; referenced from
   `Base.astro` as `/favicon.svg`. Files here are served from the site root.
 - `public/images/uploads/` — destination for images uploaded through `/admin/`. Kept in Git
-  with a `.gitkeep`; uploaded files are committed to the repository.
+  with a `.gitkeep`; uploads are written to disk during `npm run dev` and committed with
+  the rest of your changes when you choose.
 
 ---
 
@@ -316,13 +341,13 @@ Astro maps files in `src/pages/` to routes.
 | URL | Source file | What it renders |
 | --- | --- | --- |
 | `/` | `src/pages/index.astro` | Hero game, then Projects (first 6) and Writing (latest 4) lists. |
-| `/about/` | `src/pages/about.astro` | Long-form bio prose. |
+| `/about/` | `src/pages/about.astro` | Long-form bio rendered from `site.json`. |
 | `/projects/` | `src/pages/projects.astro` | All projects, with hover previews. |
 | `/writing/` | `src/pages/writing/index.astro` | All posts, dot-leader list. |
 | `/writing/<slug>/` | `src/pages/writing/[slug].astro` | A single post (generated via `getStaticPaths`). |
 | `/404` (→ `404.html`) | `src/pages/404.astro` | Not-found page. |
 | `/rss.xml` | `src/pages/rss.xml.ts` | RSS 2.0 XML built from the `writing` collection. |
-| `/admin/` | `src/pages/admin.astro` | Local content editor (`noindex`; not linked from the site). |
+| `/admin/` | `src/pages/admin.astro` | Local content editor (dev server only; `noindex`; not linked from the site). |
 
 Because `build.format` is `directory`, each page builds to `<route>/index.html`, and the
 404 builds to `404.html`.
@@ -528,31 +553,37 @@ The hero game panel and HUD. See the full [engine deep dive](#14-commit-runner-d
 
 ## 11. Content management
 
-Site identity lives in a typed data file, while projects and posts are Astro Content
-Collections defined in `src/content.config.ts`. A built-in editor at `/admin/` edits the
-same files locally (see below).
+Site identity and the About page live in `src/data/site.json`; `src/data/site.ts`
+validates that JSON at build time, adds the navigation arrays, and exports a typed `site`
+object. Projects and posts are Astro Content Collections defined in `src/content.config.ts`.
+A built-in editor at `/admin/` writes changes to the same files on disk while the dev
+server runs (see below).
 
-### `src/data/site.ts`
+### `src/data/site.json`
 
-Site identity, navigation, and social links. Exports the types `SocialKey`, `Social`,
-`NavItem`, and a `site` object.
+Profile fields, social links, and the About page content. `src/data/site.ts` validates the
+file with Zod, derives the email social link from `email`, and adds `nav`/`footerNav`.
 
-```ts
-export type SocialKey = 'github' | 'linkedin' | 'mail' | 'rss';
-
-export interface Social {
-  key: SocialKey;
-  label: string;
-  href: string;
-}
-
-export interface NavItem {
-  label: string;
-  href: string;
+```json
+{
+  "name": "[Your Name]",
+  "role": "Software Engineer",
+  "location": "Somewhere on Earth",
+  "email": "you@example.com",
+  "socials": [
+    { "key": "github", "label": "GitHub", "href": "https://github.com" }
+  ],
+  "about": {
+    "heading": "Pushing pixels (non-derogatory).",
+    "intro": "My name is <strong>{{name}}</strong>…",
+    "sections": [
+      { "heading": "What I do", "body": "I currently work as a {{roleLower}}…" }
+    ]
+  }
 }
 ```
 
-Fields on `site` (current placeholder in parentheses):
+Fields (current placeholder in parentheses):
 
 | Field | Type | Purpose |
 | --- | --- | --- |
@@ -564,13 +595,17 @@ Fields on `site` (current placeholder in parentheses):
 | `email` | string | Contact email (`you@example.com`). |
 | `url` | string | Site URL (`https://example.com`) — mirrors `astro.config` `site`. |
 | `footerNote` | string | Bottom banner text (`© [Your Name]. Built with Astro.`). |
-| `nav` | `NavItem[]` | Header nav: Home, Projects, Writing, About. |
-| `footerNav` | `NavItem[]` | Footer nav: Home, About, Projects, Writing. |
 | `socials` | `Social[]` | Footer/social icons: GitHub, LinkedIn, Email, RSS. |
+| `about` | object | About page `heading`, `intro`, and `sections` (`heading` + `body`). |
 
-To change social links or add a platform, edit `socials`. Supported icon keys are limited
-to `github`, `linkedin`, `mail`, `rss` (see `Icon.astro`); adding a new platform requires a
-new icon path.
+The About intro and section bodies are HTML strings. Blank lines separate paragraphs, and
+basic inline HTML (`<strong>`, `<em>`, `<a>`) is allowed. These placeholders are replaced at
+build time with escaped profile values: `{{name}}`, `{{role}}`, `{{roleLower}}`,
+`{{location}}`, `{{email}}`.
+
+Navigation (`nav`, `footerNav`) stays in `src/data/site.ts`. Supported social icon keys are
+limited to `github`, `linkedin`, `mail`, `rss` (see `Icon.astro`); adding a new platform
+requires a new icon path.
 
 ### Projects (`src/content/projects/`)
 
@@ -633,17 +668,26 @@ readingTime(body)   // words / 200, minimum 1 minute
 
 ### Admin UI (`/admin/`)
 
-A small, built-in content editor. It is a normal Astro page (`src/pages/admin.astro`) plus a
-client script (`src/scripts/admin.ts`); there is no CMS package, login, token, or backend.
+A small, built-in content editor that writes directly to the project files. It is a normal
+Astro page (`src/pages/admin.astro`) plus a client script (`src/scripts/admin.ts`), backed
+by the dev-only middleware in `scripts/admin-dev-server.mjs`. There is no CMS package,
+database, login, or token.
 
-- **How it works:** the page uses the browser's File System Access API. Click **Open
-  portfolio folder** once, pick the repository root, and the editor reads and writes
-  `src/content/projects/`, `src/content/writing/`, and `public/images/uploads/` directly.
-  The folder handle is remembered in IndexedDB; the browser may ask you to reconnect in a
-  later session.
-- **Requirements:** Chrome or Edge (desktop), a secure context such as
-  `http://localhost:4321`, and a Git-initialized repository. It is local-only: a deployed
-  copy of the page cannot write to your machine.
+- **How to use it:** run `npm run dev`, open `http://localhost:4321/admin/`, edit, and click
+  Save. The editor calls the local `/__admin/*` API, which writes to `src/data/site.json`,
+  `src/content/projects/`, `src/content/writing/`, and `public/images/uploads/`. Reloading
+  the browser or clicking Refresh reads the latest files from disk.
+- **Dev server required:** the API only exists while the Vite dev server runs. A built or
+  deployed `/admin/` page shows “Local editor unavailable” instead of the forms. This is
+  intentional: the deployed site is static and cannot write files.
+- **No token:** there is no connection form, token field, or browser storage. Only loopback
+  requests are accepted, so the write API is not exposed beyond your machine.
+- **No automatic commits:** saves change files on disk only. Review `git diff` and commit
+  when ready; images and content stay in the same working tree as manual edits.
+- **Profile tab:** edit name, role, location, email, site URL, tagline, meta description,
+  footer note, GitHub/LinkedIn URLs, and the About page heading, intro, and sections.
+  Sections can be added or removed; blank lines in a body become paragraphs. The header,
+  footer, home page, About page, and RSS feed all read from this file.
 - **Projects tab:** create, edit, and delete JSON entries with title, year, order, category,
   link, description, and two preview colors. New filenames are slugified from the title;
   editing a title does not rename an existing file. Order controls the list position.
@@ -651,11 +695,11 @@ client script (`src/scripts/admin.ts`); there is no CMS package, login, token, o
   frontmatter (quoted strings, `YYYY-MM-DD` date) and the Markdown body; the filename is the
   URL slug.
 - **Images tab:** upload or drag images into `public/images/uploads/` (names are slugified),
-  preview them, copy their `/images/uploads/...` path, or delete them. Images are committed
-  with the site.
-- **Saving:** files are written to disk immediately but are **not** committed. Run
-  `git add -A && git commit -m "Update content"` when you are done. The running dev server
-  reloads the site as files change.
+  preview them, copy their `/images/uploads/...` path, or delete them.
+- **Validation and conflicts:** the client checks required fields, dates, numbers, and
+  URLs; the server re-validates slugs and site/project JSON before writing. The editor does
+  not merge concurrent changes: if you edit the same file in another program, click
+  Refresh before saving, or the last save wins.
 - The admin is unlinked from the public site and marked `noindex, nofollow`.
 
 ### Social / meta images
@@ -1172,9 +1216,9 @@ npm run preview    # optional local production preview
 - Ensure the build image uses Node `>= 22.23.4` (set `NODE_VERSION` env or a `.nvmrc`).
 - Connect the site through Netlify's **Git integration** so pushes rebuild automatically.
 
-The `/admin/` editor is local-only (it writes through the File System Access API), so it
-does not need OAuth, tokens, or any server-side setup when deployed. To publish content,
-edit locally and push the resulting Git commit.
+The `/admin/` editor is a local development tool and does not run on the deployed site, so
+hosting needs no server-side OAuth, build-time secrets, or database. Commit content changes
+from your machine and push; the normal Git integration rebuilds the static site.
 
 ### Vercel
 
@@ -1233,6 +1277,11 @@ Older browsers without `:has`/`color-mix`/View Transitions will degrade graceful
 **Styles/markup look stale**
 - Stop the dev server, delete `.astro/` and `dist/`, and rebuild. Hard-refresh the browser.
 
+**`/admin/` says “Local editor unavailable”**
+- Start the dev server with `npm run dev` and open `http://localhost:4321/admin/`. The
+  editor writes files through the dev-only Vite middleware, so it cannot work in a built or
+  deployed site.
+
 **Theme keeps reverting**
 - The choice is stored under `localStorage['theme']`. Clear it to fall back to the OS
   preference: `localStorage.removeItem('theme')`.
@@ -1258,24 +1307,25 @@ Older browsers without `:has`/`color-mix`/View Transitions will degrade graceful
 
 Content / placeholders:
 
-- `site.name` is `[Your Name]`; `site.email` is `you@example.com`; `site.url` and Astro
-  `site` are `https://example.com`.
+- Placeholder identity and About copy live in `src/data/site.json` (`[Your Name]`,
+  `you@example.com`, `https://example.com`).
 - Projects and posts are sample content.
-- About page copy is placeholder.
 
 Functional gaps:
 
 - Subscribe form is front-end only (no backend).
 - No sitemap, `robots.txt`, or Open Graph image.
 - No search, tags/filtering, or pagination.
-- The `/admin/` editor is local-only: it needs Chrome or Edge and the File System Access
-  API, and cannot save on a deployed copy of the site.
-- The editor writes files immediately but does not commit; you must run Git yourself.
-- The folder handle is stored in IndexedDB per browser; a new browser or cleared storage
-  needs a fresh folder pick.
-- Uploads are committed to `public/images/uploads`, so the Git repo grows with media.
-- There is no login or access control on `/admin/`; it is a local tool.
-- There are no drafts, previews, or editorial workflow.
+- The `/admin/` editor only works while `npm run dev` is running; the deployed site shows a
+  “Local editor unavailable” notice. Editing on a deployed copy is not supported.
+- Admin saves change files in your working tree but do not commit or push. There is no
+  draft/publish split, and image uploads grow the repository once committed.
+- The editor has no concurrent-edit merge: if a file changes outside the browser, Refresh
+  before saving or the last save wins.
+- The write API has no login, but it is loopback-only and exists only in dev. Do not expose
+  the dev server to untrusted networks.
+- The Profile editor has no live preview; About sections accept basic HTML, so malformed
+  markup can affect the page until fixed.
 - No sound, pause menu, settings, or online leaderboard in the game.
 - Reduced motion disables game scoring (static demo).
 - Sticker easter egg and hover previews are desktop/mouse-only; touch users do not get them.
@@ -1292,7 +1342,8 @@ Maintenance:
 Possible next steps:
 
 - Add `@astrojs/sitemap`, `robots.txt`, and an OG image.
-- Add GitHub API (or OAuth) saving so `/admin/` works on the deployed site too.
+- Add image compression/resizing before the admin uploads images.
+- Add a draft/publish workflow or previews to `/admin/`.
 - Add a real newsletter backend and a contact form.
 - Pin Astro and Node versions; add CI.
 - Add sound toggle, pause menu, and a leaderboard to the game.
