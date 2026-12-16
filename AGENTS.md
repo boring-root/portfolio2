@@ -22,9 +22,9 @@ it — prose, code snippets, tables, and the project-structure tree.
 | `package.json` scripts | §6 Scripts reference |
 | Files, folders, entry points | §7 Project structure |
 | Astro/TS config, `.gitignore`, `public/` | §8 Configuration |
-| Routes, pages, RSS | §9 Pages and routing |
+| Routes, pages | §9 Pages and routing |
 | Components and layouts | §10 Layouts and components |
-| Content, data files, post helpers | §11 Content management |
+| Content, data files, credentials | §11 Content management |
 | Admin editor (`/admin/`), content schemas | §11 Admin UI + §3 Tech stack |
 | Tokens, typography, spacing, colors | §12 Design system |
 | Breakpoints, mobile/touch behavior | §12 Responsive breakpoints + §10 components |

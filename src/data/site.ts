@@ -1,7 +1,7 @@
 import { z } from 'astro/zod';
 import profile from './site.json';
 
-export type SocialKey = 'github' | 'linkedin' | 'mail' | 'rss';
+export type SocialKey = 'github' | 'linkedin' | 'hackerrank' | 'mail';
 
 export interface Social {
   key: SocialKey;
@@ -49,7 +49,7 @@ const profileSchema = z.object({
   footerNote: z.string(),
   socials: z.array(
     z.object({
-      key: z.enum(['github', 'linkedin', 'mail', 'rss']),
+      key: z.enum(['github', 'linkedin', 'hackerrank', 'mail']),
       label: z.string(),
       href: z.string(),
     }),
@@ -80,13 +80,13 @@ export const site: Site = {
   nav: [
     { label: 'Home', href: '/' },
     { label: 'Projects', href: '/projects' },
-    { label: 'Writing', href: '/writing' },
+    { label: 'Credentials', href: '/credentials' },
     { label: 'About', href: '/about' },
   ],
   footerNav: [
     { label: 'Home', href: '/' },
     { label: 'About', href: '/about' },
     { label: 'Projects', href: '/projects' },
-    { label: 'Writing', href: '/writing' },
+    { label: 'Credentials', href: '/credentials' },
   ],
 };

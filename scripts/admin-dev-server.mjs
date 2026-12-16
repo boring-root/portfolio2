@@ -12,12 +12,14 @@ const ROOT = process.env.PORTFOLIO_ADMIN_ROOT
   : DEFAULT_ROOT;
 
 const PROJECTS = path.join(ROOT, 'src/content/projects');
-const WRITING = path.join(ROOT, 'src/content/writing');
+const CREDENTIALS = path.join(ROOT, 'src/content/credentials');
 const UPLOADS = path.join(ROOT, 'public/images/uploads');
+const DOCUMENTS = path.join(ROOT, 'public/documents/uploads');
 const SITE = path.join(ROOT, 'src/data/site.json');
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const IMAGE_RE = /^[a-z0-9][a-z0-9._-]*\.(png|jpe?g|gif|webp|avif|svg)$/i;
+const PDF_RE = /^[a-z0-9][a-z0-9._-]*\.pdf$/i;
 const MAX_BODY = 15 * 1024 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -56,12 +58,16 @@ function projectPath(id) {
   return path.join(PROJECTS, `${id}.json`);
 }
 
-function postPath(id) {
-  if (!ID_RE.test(id)) throw new Error('Invalid post id');
-  return path.join(WRITING, `${id}.md`);
+function credentialPath(id) {
+  if (!ID_RE.test(id)) throw new Error('Invalid credential id');
+  return path.join(CREDENTIALS, `${id}.json`);
 }
 
-function uploadPath(name) {
+function uploadPath(name, kind = 'image') {
+  if (kind === 'document') {
+    if (!PDF_RE.test(name)) throw new Error('Invalid document name');
+    return path.join(DOCUMENTS, name);
+  }
   if (!IMAGE_RE.test(name)) throw new Error('Invalid image name');
   return path.join(UPLOADS, name);
 }
@@ -98,30 +104,30 @@ async function listProjects() {
   );
 }
 
-async function listPosts() {
-  const ids = await listFiles(WRITING, '.md');
+async function listCredentials() {
+  const ids = await listFiles(CREDENTIALS, '.json');
   return Promise.all(
     ids.map(async (id) => ({
       id,
-      text: await readText(path.join(WRITING, `${id}.md`), ''),
+      text: await readText(path.join(CREDENTIALS, `${id}.json`), ''),
     })),
   );
 }
 
-async function listUploads() {
-  const names = await fs.readdir(UPLOADS).catch((error) => {
+async function listFilesIn(dir, urlBase, matcher) {
+  const names = await fs.readdir(dir).catch((error) => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
 
   const files = await Promise.all(
     names
-      .filter((name) => name !== '.gitkeep' && IMAGE_RE.test(name))
+      .filter((name) => name !== '.gitkeep' && matcher.test(name))
       .map(async (name) => {
-        const stat = await fs.stat(path.join(UPLOADS, name));
+        const stat = await fs.stat(path.join(dir, name));
         return {
           name,
-          url: `/images/uploads/${encodeURIComponent(name)}?v=${Math.round(stat.mtimeMs)}`,
+          url: `${urlBase}/${encodeURIComponent(name)}?v=${Math.round(stat.mtimeMs)}`,
         };
       }),
   );
@@ -129,11 +135,15 @@ async function listUploads() {
   return files.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+const listUploads = () => listFilesIn(UPLOADS, '/images/uploads', IMAGE_RE);
+const listDocuments = () => listFilesIn(DOCUMENTS, '/documents/uploads', PDF_RE);
+
 async function readContent() {
   return {
     projects: await listProjects(),
-    posts: await listPosts(),
+    credentials: await listCredentials(),
     uploads: await listUploads(),
+    documents: await listDocuments(),
     site: await readText(SITE),
   };
 }
@@ -156,9 +166,10 @@ async function saveContent(body) {
     return;
   }
 
-  if (kind === 'post') {
-    await fs.mkdir(WRITING, { recursive: true });
-    await fs.writeFile(postPath(id), content, 'utf8');
+  if (kind === 'credential') {
+    JSON.parse(content);
+    await fs.mkdir(CREDENTIALS, { recursive: true });
+    await fs.writeFile(credentialPath(id), content, 'utf8');
     return;
   }
 
@@ -172,29 +183,37 @@ async function deleteContent(body) {
     await fs.rm(projectPath(id), { force: false });
     return;
   }
-  if (kind === 'post') {
-    await fs.rm(postPath(id), { force: false });
+  if (kind === 'credential') {
+    await fs.rm(credentialPath(id), { force: false });
     return;
   }
   if (kind === 'upload') {
-    await fs.rm(uploadPath(id), { force: false });
+    await fs.rm(uploadPath(id, 'image'), { force: false });
+    return;
+  }
+  if (kind === 'document') {
+    await fs.rm(uploadPath(id, 'document'), { force: false });
     return;
   }
 
   throw new Error('Unknown content kind');
 }
 
-async function uploadImage(body) {
-  const { name, data } = body;
-  if (typeof data !== 'string') throw new Error('Missing image data');
+async function uploadFile(body) {
+  const { name, data, kind = 'image' } = body;
+  if (typeof data !== 'string') throw new Error('Missing file data');
+  if (kind !== 'image' && kind !== 'document') throw new Error('Unknown file kind');
 
-  const file = uploadPath(name);
+  const file = uploadPath(name, kind);
   const bytes = Buffer.from(data, 'base64');
-  if (bytes.length === 0) throw new Error('Image is empty');
-  if (bytes.length > MAX_BODY) throw new Error('Image is too large');
+  if (bytes.length === 0) throw new Error('File is empty');
+  if (bytes.length > MAX_BODY) throw new Error('File is too large');
 
-  await fs.mkdir(UPLOADS, { recursive: true });
+  const dir = kind === 'document' ? DOCUMENTS : UPLOADS;
+  const urlBase = kind === 'document' ? '/documents/uploads' : '/images/uploads';
+  await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(file, bytes);
+  return `${urlBase}/${encodeURIComponent(name)}`;
 }
 
 export function localAdmin() {
@@ -234,8 +253,8 @@ export function localAdmin() {
           }
 
           if (req.method === 'POST' && url.pathname === '/__admin/upload') {
-            await uploadImage(await readJson(req));
-            send(res, 200, { ok: true });
+            const fileUrl = await uploadFile(await readJson(req));
+            send(res, 200, { ok: true, url: fileUrl });
             return;
           }
 

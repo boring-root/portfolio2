@@ -65,11 +65,17 @@ const about = site.about;
         immediately, but my inbox is always open. You can also find me on{' '}
         {
           site.socials
-            .filter((s) => s.key !== 'mail' && s.key !== 'rss')
+            .filter((s) => s.key !== 'mail')
             .map((s, i, arr) => (
               <>
                 <a href={s.href}>{s.label}</a>
-                {i < arr.length - 2 ? ', ' : i === arr.length - 2 ? ', and ' : ''}
+                {i < arr.length - 2
+                  ? ', '
+                  : i === arr.length - 2
+                    ? arr.length > 2
+                      ? ', and '
+                      : ' and '
+                    : ''}
               </>
             ))
         }.

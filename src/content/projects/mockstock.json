@@ -1,0 +1,9 @@
+{
+  "title": "MockStock",
+  "year": 2025,
+  "category": "Django / SQL",
+  "href": "#",
+  "description": "A simulated BSE/NSE trading platform with virtual buy and sell orders, portfolio tracking, market trend analysis, and an admin panel.",
+  "colors": ["#69db7c", "#2b8a3e"],
+  "order": 1
+}

@@ -14,3 +14,6 @@ pnpm-debug.log*
 .env.production
 # macOS
 .DS_Store
+
+# local resume source (not published)
+resume.pdf

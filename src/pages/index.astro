@@ -4,10 +4,9 @@ import DotList, { type DotEntry } from '../components/DotList.astro';
 import CommitRunner from '../components/CommitRunner.astro';
 import { getCollection } from 'astro:content';
 import { site } from '../data/site';
-import { sortProjects, sortPosts, postHref } from '../lib/content';
+import { sortProjects } from '../lib/content';
 
 const projects = sortProjects(await getCollection('projects'));
-const posts = sortPosts(await getCollection('writing'));
 
 const projectEntries: DotEntry[] = projects.slice(0, 6).map((p) => ({
   title: p.data.title,
@@ -17,21 +16,14 @@ const projectEntries: DotEntry[] = projects.slice(0, 6).map((p) => ({
   description: p.data.description,
   colors: p.data.colors,
 }));
-
-const postEntries: DotEntry[] = posts.slice(0, 4).map((p) => ({
-  title: p.data.title,
-  meta: String(p.data.date.getFullYear()),
-  category: p.data.category,
-  href: postHref(p),
-}));
 ---
 
 <Base>
   <section class="hero">
     <h1 class="visually-hidden">
-      {site.name} builds thoughtful, accessible things for the web — a{' '}
-      {site.role.toLowerCase()} interested in design systems, tiny tools, and
-      the joy of view source.
+      {site.name} is an MCA graduate and {site.role.toLowerCase()} building
+      full-stack Python and Django applications with REST APIs, SQL, and
+      practical, database-driven tools.
     </h1>
     <CommitRunner label={`${site.name} — Commit Runner`} />
   </section>
@@ -40,13 +32,6 @@ const postEntries: DotEntry[] = posts.slice(0, 4).map((p) => ({
     <DotList entries={projectEntries} heading="Projects" preview />
     <p class="section-more">
       <a href="/projects">All projects →</a>
-    </p>
-  </section>
-
-  <section class="home-section" id="writing">
-    <DotList entries={postEntries} heading="Writing" />
-    <p class="section-more">
-      <a href="/writing">All writing →</a>
     </p>
   </section>
 </Base>

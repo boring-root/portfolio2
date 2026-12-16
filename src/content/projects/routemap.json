@@ -1,0 +1,9 @@
+{
+  "title": "RouteMap",
+  "year": 2026,
+  "category": "Django / Maps",
+  "href": "#",
+  "description": "A Django trip-planning app for collecting places, generating road-based routes, and optimizing multi-stop itineraries with Leaflet and OpenStreetMap.",
+  "colors": ["#4dabf7", "#1864ab"],
+  "order": 0
+}

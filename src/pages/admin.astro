@@ -35,10 +35,10 @@ import '../styles/global.css';
         <p class="eyebrow">Portfolio admin</p>
         <h1>Content editor</h1>
         <p class="lede">
-          Add, edit, or delete the profile, About page, projects, posts, and
-          images. Saves write directly to this project on disk; commit with Git
-          when you are ready. The editor only works while the local dev server is
-          running.
+          Add, edit, or delete the profile, About page, projects, credentials,
+          and images. Saves write directly to this project on disk; commit with
+          Git when you are ready. The editor only works while the local dev
+          server is running.
         </p>
 
         <section id="local-error" class="local-card" hidden>
@@ -65,8 +65,8 @@ import '../styles/global.css';
           <button class="tab is-active" type="button" data-tab="projects" aria-selected="true">
             Projects <span class="count" id="count-projects">0</span>
           </button>
-          <button class="tab" type="button" data-tab="writing" aria-selected="false">
-            Writing <span class="count" id="count-writing">0</span>
+          <button class="tab" type="button" data-tab="credentials" aria-selected="false">
+            Credentials <span class="count" id="count-credentials">0</span>
           </button>
           <button class="tab" type="button" data-tab="uploads" aria-selected="false">
             Images <span class="count" id="count-uploads">0</span>
@@ -81,11 +81,11 @@ import '../styles/global.css';
 
           <form id="profile-form" class="editor" novalidate hidden>
             <p class="hint">
-              These details fill the header, footer, home page, About page, and RSS
-              feed. The About intro and section bodies accept basic HTML and these
-              placeholders: <code>{'{{name}}'}</code>, <code>{'{{role}}'}</code>,
-              <code>{'{{roleLower}}'}</code>, <code>{'{{location}}'}</code>,
-              <code>{'{{email}}'}</code>.
+              These details fill the header, footer, home page, About page, and
+              page metadata. The About intro and section bodies accept basic HTML
+              and these placeholders: <code>{'{{name}}'}</code>,
+              <code>{'{{role}}'}</code>, <code>{'{{roleLower}}'}</code>,
+              <code>{'{{location}}'}</code>, <code>{'{{email}}'}</code>.
             </p>
 
             <div class="row">
@@ -137,10 +137,15 @@ import '../styles/global.css';
                 <input name="github" type="url" required autocomplete="off" spellcheck="false" />
               </label>
               <label>
-                LinkedIn URL
-                <input name="linkedin" type="url" required autocomplete="off" spellcheck="false" />
+                HackerRank URL
+                <input name="hackerrank" type="url" autocomplete="off" spellcheck="false" />
               </label>
             </div>
+
+            <label>
+              LinkedIn URL (optional)
+              <input name="linkedin" type="url" autocomplete="off" spellcheck="false" />
+            </label>
 
             <fieldset class="about-editor">
               <legend>About page</legend>
@@ -242,23 +247,33 @@ import '../styles/global.css';
           </div>
         </section>
 
-        <section class="panel" data-panel="writing" role="tabpanel" hidden>
+        <section class="panel" data-panel="credentials" role="tabpanel" hidden>
           <div class="panel-head">
-            <h2>Writing</h2>
-            <button id="new-post" class="btn" type="button">New post</button>
+            <h2>Credentials</h2>
+            <button id="new-credential" class="btn" type="button">
+              New credential
+            </button>
           </div>
 
           <div class="panel-grid">
             <div>
-              <ul id="posts-list" class="item-list" aria-label="Posts"></ul>
-              <p id="posts-empty" class="empty">No posts found.</p>
+              <ul id="credentials-list" class="item-list" aria-label="Credentials"></ul>
+              <p id="credentials-empty" class="empty">No credentials found.</p>
             </div>
 
-            <form id="post-form" class="editor" novalidate hidden>
+            <form id="credential-form" class="editor" novalidate hidden>
               <div class="form-head">
-                <h3 id="post-form-title">Edit post</h3>
-                <span id="post-file" class="file-path"></span>
+                <h3 id="credential-form-title">Edit credential</h3>
+                <span id="credential-file" class="file-path"></span>
               </div>
+
+              <label>
+                Type
+                <select name="kind" required>
+                  <option value="certificate">Certificate</option>
+                  <option value="qualification">Qualification</option>
+                </select>
+              </label>
 
               <label>
                 Title
@@ -267,29 +282,52 @@ import '../styles/global.css';
 
               <div class="row">
                 <label>
-                  Date
-                  <input name="date" type="date" required />
+                  Issuer
+                  <input name="issuer" type="text" required autocomplete="off" />
                 </label>
                 <label>
-                  Category
-                  <input name="category" type="text" required autocomplete="off" />
+                  Year
+                  <input name="year" type="number" min="1900" max="2100" step="1" required />
+                </label>
+              </div>
+
+              <div class="row">
+                <label>
+                  Order
+                  <input name="order" type="number" min="0" step="1" required />
+                </label>
+                <label>
+                  Verify URL
+                  <input name="credentialUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" />
                 </label>
               </div>
 
               <label>
-                Excerpt
-                <textarea name="excerpt" rows="3" required></textarea>
+                Description
+                <textarea name="description" rows="3"></textarea>
               </label>
 
-              <label>
-                Body (Markdown)
-                <textarea name="body" class="body" rows="16"></textarea>
-              </label>
+              <div class="file-field">
+                <label class="file-field-label" for="credential-upload-input">Credential file</label>
+                <p class="hint">
+                  Optional image or PDF. Uploads are saved to
+                  <code>public/images/uploads/</code> or
+                  <code>public/documents/uploads/</code>.
+                </p>
+                <input
+                  id="credential-upload-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml,application/pdf"
+                />
+                <input name="file" type="hidden" />
+                <div id="credential-current" class="current-file" hidden></div>
+                <p id="credential-upload-status" class="hint" aria-live="polite"></p>
+              </div>
 
               <div class="form-actions">
-                <button class="btn btn-primary" type="submit">Save post</button>
-                <button class="btn" type="button" data-cancel-post>Cancel</button>
-                <button class="btn btn-danger" type="button" id="delete-post">
+                <button class="btn btn-primary" type="submit">Save credential</button>
+                <button class="btn" type="button" data-cancel-credential>Cancel</button>
+                <button class="btn btn-danger" type="button" id="delete-credential">
                   Delete
                 </button>
               </div>
@@ -547,7 +585,8 @@ import '../styles/global.css';
   }
 
   input,
-  textarea {
+  textarea,
+  select {
     display: block;
     width: 100%;
     margin-block-start: var(--space-2xs);
@@ -556,6 +595,15 @@ import '../styles/global.css';
     background: var(--color-bg);
     color: var(--color-text);
     padding: 0.5em 0.65em;
+  }
+
+  select {
+    min-height: 2.4rem;
+  }
+
+  input[type='file'] {
+    margin-block-start: var(--space-s);
+    padding: var(--space-2xs);
   }
 
   input[type='color'] {
@@ -606,6 +654,39 @@ import '../styles/global.css';
     padding-inline: var(--space-2xs);
     color: var(--color-text-muted);
     font-size: var(--step--1);
+  }
+
+  .file-field {
+    margin-block-end: var(--space-m);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-s);
+    background: var(--color-bg);
+    padding: var(--space-s) var(--space-m);
+  }
+
+  .file-field-label {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--step--1);
+  }
+
+  .file-field .hint {
+    margin-block: var(--space-2xs) 0;
+  }
+
+  .current-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s);
+    margin-block-start: var(--space-s);
+    padding-block-start: var(--space-s);
+    border-block-start: 1px solid var(--color-border);
+    font-size: var(--step--1);
+  }
+
+  .current-file a {
+    overflow-wrap: anywhere;
   }
 
   .section-list {

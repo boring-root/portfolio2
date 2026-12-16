@@ -9,13 +9,16 @@ interface Project {
   order: number;
 }
 
-interface Post {
+interface Credential {
   id: string;
   title: string;
-  date: string;
-  category: string;
-  excerpt: string;
-  body: string;
+  kind: 'certificate' | 'qualification';
+  issuer: string;
+  year: number;
+  description: string;
+  credentialUrl: string;
+  file: string;
+  order: number;
 }
 
 interface Upload {
@@ -23,7 +26,7 @@ interface Upload {
   url: string;
 }
 
-type SocialKey = 'github' | 'linkedin' | 'mail' | 'rss';
+type SocialKey = 'github' | 'linkedin' | 'hackerrank' | 'mail';
 
 interface Social {
   key: SocialKey;
@@ -65,6 +68,7 @@ interface ProfileDraft {
   footerNote: string;
   github: string;
   linkedin: string;
+  hackerrank: string;
   about: {
     heading: string;
     intro: string;
@@ -74,14 +78,16 @@ interface ProfileDraft {
 
 interface ContentResponse {
   projects: { id: string; text: string }[];
-  posts: { id: string; text: string }[];
+  credentials: { id: string; text: string }[];
   uploads: { name: string; url: string }[];
+  documents: { name: string; url: string }[];
   site: string;
 }
 
 const PROJECTS_DIR = 'src/content/projects';
-const WRITING_DIR = 'src/content/writing';
+const CREDENTIALS_DIR = 'src/content/credentials';
 const UPLOADS_DIR = 'public/images/uploads';
+const DOCUMENTS_DIR = 'public/documents/uploads';
 const SITE_PATH = 'src/data/site.json';
 
 const localError = document.querySelector<HTMLElement>('#local-error')!;
@@ -90,36 +96,40 @@ const connectionEl = document.querySelector<HTMLElement>('#connection')!;
 const refreshBtn = document.querySelector<HTMLButtonElement>('#refresh')!;
 
 const projectForm = document.querySelector<HTMLFormElement>('#project-form')!;
-const postForm = document.querySelector<HTMLFormElement>('#post-form')!;
+const credentialForm = document.querySelector<HTMLFormElement>('#credential-form')!;
 const profileForm = document.querySelector<HTMLFormElement>('#profile-form')!;
 const projectsList = document.querySelector<HTMLUListElement>('#projects-list')!;
-const postsList = document.querySelector<HTMLUListElement>('#posts-list')!;
+const credentialsList = document.querySelector<HTMLUListElement>('#credentials-list')!;
 const projectsEmpty = document.querySelector<HTMLElement>('#projects-empty')!;
-const postsEmpty = document.querySelector<HTMLElement>('#posts-empty')!;
+const credentialsEmpty = document.querySelector<HTMLElement>('#credentials-empty')!;
 const uploadsGrid = document.querySelector<HTMLElement>('#uploads-grid')!;
 const uploadsEmpty = document.querySelector<HTMLElement>('#uploads-empty')!;
 const workspace = document.querySelector<HTMLElement>('#workspace')!;
 const statusEl = document.querySelector<HTMLElement>('#status')!;
 const countProjects = document.querySelector<HTMLElement>('#count-projects')!;
-const countWriting = document.querySelector<HTMLElement>('#count-writing')!;
+const countCredentials = document.querySelector<HTMLElement>('#count-credentials')!;
 const countUploads = document.querySelector<HTMLElement>('#count-uploads')!;
 const projectFile = document.querySelector<HTMLElement>('#project-file')!;
-const postFile = document.querySelector<HTMLElement>('#post-file')!;
+const credentialFile = document.querySelector<HTMLElement>('#credential-file')!;
 const projectFormTitle = document.querySelector<HTMLElement>('#project-form-title')!;
-const postFormTitle = document.querySelector<HTMLElement>('#post-form-title')!;
+const credentialFormTitle = document.querySelector<HTMLElement>('#credential-form-title')!;
 const profileFile = document.querySelector<HTMLElement>('#profile-file')!;
 const aboutSections = document.querySelector<HTMLElement>('#about-sections')!;
 const addSectionBtn = document.querySelector<HTMLButtonElement>('#add-section')!;
 const uploadInput = document.querySelector<HTMLInputElement>('#upload-input')!;
 const uploadButton = document.querySelector<HTMLButtonElement>('#upload-button')!;
 const dropzone = document.querySelector<HTMLElement>('#dropzone')!;
+const credentialUploadInput = document.querySelector<HTMLInputElement>('#credential-upload-input')!;
+const credentialUploadStatus = document.querySelector<HTMLElement>('#credential-upload-status')!;
+const credentialCurrent = document.querySelector<HTMLElement>('#credential-current')!;
 
 let projects: Project[] = [];
-let posts: Post[] = [];
+let credentials: Credential[] = [];
 let uploads: Upload[] = [];
+let documents: Upload[] = [];
 let siteData: SiteData | null = null;
 let editingProjectId: string | null = null;
-let editingPostId: string | null = null;
+let editingCredentialId: string | null = null;
 let toastTimer: number | undefined;
 
 function toast(message: string, isError = false): void {
@@ -156,22 +166,22 @@ function uniqueId(base: string, taken: Set<string>): string {
   return id;
 }
 
-function localToday(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
-}
-
 function getField(form: HTMLFormElement, name: string): string {
   const el = form.elements.namedItem(name);
-  return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+  return el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
     ? el.value
     : '';
 }
 
 function setField(form: HTMLFormElement, name: string, value: string): void {
   const el = form.elements.namedItem(name);
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+  if (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
+  ) {
     el.value = value;
   }
 }
@@ -211,37 +221,6 @@ async function localRequest<T>(action: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-function parsePost(id: string, raw: string): Post | null {
-  const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-  if (!match) return null;
-
-  const data: Record<string, string> = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const m = line.match(/^([A-Za-z0-9_-]+):\s*(.*)$/);
-    if (!m) continue;
-    let value = m[2].trim();
-    if (value.startsWith('"') && value.endsWith('"')) {
-      try {
-        value = JSON.parse(value) as string;
-      } catch {
-        // Keep the raw value if it is not valid JSON.
-      }
-    } else if (value.startsWith("'") && value.endsWith("'")) {
-      value = value.slice(1, -1);
-    }
-    data[m[1]] = value;
-  }
-
-  return {
-    id,
-    title: data.title ?? '',
-    date: (data.date ?? '').slice(0, 10),
-    category: data.category ?? '',
-    excerpt: data.excerpt ?? '',
-    body: match[2].replace(/^\s*\n/, '').replace(/\s+$/, ''),
-  };
-}
-
 function parseProjects(entries: { id: string; text: string }[]): Project[] {
   const parsed = entries.map(({ id, text }) => {
     try {
@@ -257,11 +236,24 @@ function parseProjects(entries: { id: string; text: string }[]): Project[] {
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }
 
-function parsePosts(entries: { id: string; text: string }[]): Post[] {
-  return entries
-    .map(({ id, text }) => parsePost(id, text))
-    .filter((post): post is Post => post !== null)
-    .sort((a, b) => b.date.localeCompare(a.date));
+function parseCredentials(entries: { id: string; text: string }[]): Credential[] {
+  const parsed = entries.map(({ id, text }) => {
+    try {
+      const data = JSON.parse(text) as Omit<Credential, 'id'>;
+      return { id, ...data };
+    } catch {
+      return null;
+    }
+  });
+
+  return parsed
+    .filter((credential): credential is Credential => credential !== null)
+    .sort(
+      (a, b) =>
+        a.order - b.order ||
+        b.year - a.year ||
+        a.title.localeCompare(b.title),
+    );
 }
 
 function renderProjects(): void {
@@ -291,30 +283,32 @@ function renderProjects(): void {
   }
 }
 
-function renderPosts(): void {
-  postsList.replaceChildren();
-  postsEmpty.hidden = posts.length > 0;
-  countWriting.textContent = String(posts.length);
+function renderCredentials(): void {
+  credentialsList.replaceChildren();
+  credentialsEmpty.hidden = credentials.length > 0;
+  countCredentials.textContent = String(credentials.length);
 
-  for (const post of posts) {
+  for (const credential of credentials) {
     const li = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'item';
-    if (post.id === editingPostId) button.classList.add('is-active');
+    if (credential.id === editingCredentialId) button.classList.add('is-active');
 
     const title = document.createElement('span');
     title.className = 'item-title';
-    title.textContent = post.title;
+    title.textContent = credential.title;
 
     const meta = document.createElement('span');
     meta.className = 'item-meta';
-    meta.textContent = `${post.date} · ${post.category}`;
+    const kind =
+      credential.kind === 'certificate' ? 'Certificate' : 'Qualification';
+    meta.textContent = `${credential.year} · ${kind} · ${credential.issuer}`;
 
     button.append(title, meta);
-    button.addEventListener('click', () => openPost(post));
+    button.addEventListener('click', () => openCredential(credential));
     li.append(button);
-    postsList.append(li);
+    credentialsList.append(li);
   }
 }
 
@@ -411,29 +405,74 @@ function newProject(): void {
   (projectForm.elements.namedItem('title') as HTMLInputElement | null)?.focus();
 }
 
-function openPost(post: Post): void {
-  editingPostId = post.id;
-  postFormTitle.textContent = 'Edit post';
-  postFile.textContent = `${WRITING_DIR}/${post.id}.md`;
-  setField(postForm, 'title', post.title);
-  setField(postForm, 'date', post.date);
-  setField(postForm, 'category', post.category);
-  setField(postForm, 'excerpt', post.excerpt);
-  setField(postForm, 'body', post.body);
-  postForm.hidden = false;
-  renderPosts();
-  postForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+function isImageFile(file: string): boolean {
+  return /\.(png|jpe?g|gif|webp|avif|svg)(?:\?|$)/i.test(file);
 }
 
-function newPost(): void {
-  editingPostId = null;
-  postFormTitle.textContent = 'New post';
-  postFile.textContent = 'The file name is created from the title.';
-  postForm.reset();
-  setField(postForm, 'date', localToday());
-  postForm.hidden = false;
-  renderPosts();
-  (postForm.elements.namedItem('title') as HTMLInputElement | null)?.focus();
+function renderCredentialFile(): void {
+  const file = getField(credentialForm, 'file').trim();
+  credentialCurrent.replaceChildren();
+  credentialUploadStatus.textContent = '';
+  credentialCurrent.hidden = !file;
+  if (!file) return;
+
+  const link = document.createElement('a');
+  link.href = file;
+  link.target = '_blank';
+  link.rel = 'noreferrer';
+  link.textContent = file;
+
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'btn small';
+  clear.textContent = 'Remove reference';
+  clear.addEventListener('click', () => {
+    setField(credentialForm, 'file', '');
+    renderCredentialFile();
+  });
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'btn btn-danger small';
+  remove.textContent = 'Delete file';
+  remove.addEventListener('click', () => void deleteCredentialFile(file));
+
+  credentialCurrent.append(link, clear, remove);
+}
+
+function openCredential(credential: Credential): void {
+  editingCredentialId = credential.id;
+  credentialFormTitle.textContent = 'Edit credential';
+  credentialFile.textContent = `${CREDENTIALS_DIR}/${credential.id}.json`;
+  setField(credentialForm, 'kind', credential.kind);
+  setField(credentialForm, 'title', credential.title);
+  setField(credentialForm, 'issuer', credential.issuer);
+  setField(credentialForm, 'year', String(credential.year));
+  setField(credentialForm, 'order', String(credential.order));
+  setField(credentialForm, 'credentialUrl', credential.credentialUrl);
+  setField(credentialForm, 'description', credential.description);
+  setField(credentialForm, 'file', credential.file);
+  renderCredentialFile();
+  credentialForm.hidden = false;
+  renderCredentials();
+  credentialForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function newCredential(): void {
+  editingCredentialId = null;
+  const nextOrder =
+    credentials.reduce((max, credential) => Math.max(max, credential.order), -1) + 1;
+  credentialFormTitle.textContent = 'New credential';
+  credentialFile.textContent = 'The file name is created from the title.';
+  credentialForm.reset();
+  setField(credentialForm, 'kind', 'certificate');
+  setField(credentialForm, 'year', String(new Date().getFullYear()));
+  setField(credentialForm, 'order', String(nextOrder));
+  setField(credentialForm, 'file', '');
+  renderCredentialFile();
+  credentialForm.hidden = false;
+  renderCredentials();
+  (credentialForm.elements.namedItem('title') as HTMLInputElement | null)?.focus();
 }
 
 function addSectionRow(section: AboutSection = { heading: '', body: '' }): void {
@@ -506,6 +545,7 @@ function renderProfile(): void {
   setField(profileForm, 'footerNote', siteData.footerNote ?? '');
   setField(profileForm, 'github', socialHref('github'));
   setField(profileForm, 'linkedin', socialHref('linkedin'));
+  setField(profileForm, 'hackerrank', socialHref('hackerrank'));
   setField(profileForm, 'aboutHeading', about.heading);
   setField(profileForm, 'aboutIntro', about.intro);
 
@@ -532,6 +572,7 @@ function readProfileForm(): ProfileDraft | null {
   const url = getField(profileForm, 'url').trim();
   const github = getField(profileForm, 'github').trim();
   const linkedin = getField(profileForm, 'linkedin').trim();
+  const hackerrank = getField(profileForm, 'hackerrank').trim();
   const aboutHeading = getField(profileForm, 'aboutHeading').trim();
   const sections = collectSections();
 
@@ -551,8 +592,12 @@ function readProfileForm(): ProfileDraft | null {
     toast('GitHub URL must be a full http(s) URL', true);
     return null;
   }
-  if (!isHttpUrl(linkedin)) {
+  if (linkedin && !isHttpUrl(linkedin)) {
     toast('LinkedIn URL must be a full http(s) URL', true);
+    return null;
+  }
+  if (hackerrank && !isHttpUrl(hackerrank)) {
+    toast('HackerRank URL must be a full http(s) URL', true);
     return null;
   }
   if (sections.some((section) => !section.heading)) {
@@ -571,6 +616,7 @@ function readProfileForm(): ProfileDraft | null {
     footerNote: getField(profileForm, 'footerNote').trim(),
     github,
     linkedin,
+    hackerrank,
     about: {
       heading: aboutHeading,
       intro: getField(profileForm, 'aboutIntro').trim(),
@@ -611,47 +657,46 @@ function readProjectForm(): Project | null {
   };
 }
 
-function readPostForm(): Post | null {
-  const title = getField(postForm, 'title').trim();
-  const category = getField(postForm, 'category').trim();
-  const excerpt = getField(postForm, 'excerpt').trim();
-  const date = getField(postForm, 'date').slice(0, 10);
+function readCredentialForm(): Credential | null {
+  const title = getField(credentialForm, 'title').trim();
+  const kind = getField(credentialForm, 'kind') as Credential['kind'];
+  const issuer = getField(credentialForm, 'issuer').trim();
+  const year = Number(getField(credentialForm, 'year'));
+  const order = Number(getField(credentialForm, 'order'));
+  const credentialUrl = getField(credentialForm, 'credentialUrl').trim();
 
-  if (!title || !category || !excerpt) {
-    toast('Title, category, and excerpt are required', true);
+  if (!title || !issuer) {
+    toast('Title and issuer are required', true);
     return null;
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    toast('Choose a valid date', true);
+  if (kind !== 'certificate' && kind !== 'qualification') {
+    toast('Choose a credential type', true);
+    return null;
+  }
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+    toast('Year must be a whole number between 1900 and 2100', true);
+    return null;
+  }
+  if (!Number.isInteger(order) || order < 0) {
+    toast('Order must be a whole number of 0 or more', true);
+    return null;
+  }
+  if (credentialUrl && !isHttpUrl(credentialUrl)) {
+    toast('Verify URL must be a full http(s) URL', true);
     return null;
   }
 
   return {
-    id: editingPostId ?? '',
+    id: editingCredentialId ?? '',
     title,
-    date,
-    category,
-    excerpt,
-    body: getField(postForm, 'body'),
+    kind,
+    issuer,
+    year,
+    description: getField(credentialForm, 'description').trim(),
+    credentialUrl,
+    file: getField(credentialForm, 'file').trim(),
+    order,
   };
-}
-
-function yamlString(value: string): string {
-  return JSON.stringify(value);
-}
-
-function serializePost(post: Post): string {
-  return [
-    '---',
-    `title: ${yamlString(post.title)}`,
-    `date: ${post.date}`,
-    `category: ${yamlString(post.category)}`,
-    `excerpt: ${yamlString(post.excerpt)}`,
-    '---',
-    '',
-    post.body.trim(),
-    '',
-  ].join('\n');
 }
 
 async function saveProject(): Promise<void> {
@@ -687,24 +732,34 @@ async function saveProject(): Promise<void> {
   }
 }
 
-async function savePost(): Promise<void> {
-  const data = readPostForm();
+async function saveCredential(): Promise<void> {
+  const data = readCredentialForm();
   if (!data) return;
 
-  const current = editingPostId;
-  const taken = new Set(posts.map((post) => post.id));
+  const current = editingCredentialId;
+  const taken = new Set(credentials.map((credential) => credential.id));
   const id = current ?? uniqueId(slugify(data.title), taken);
+  const payload = {
+    title: data.title,
+    kind: data.kind,
+    issuer: data.issuer,
+    year: data.year,
+    description: data.description,
+    credentialUrl: data.credentialUrl,
+    file: data.file,
+    order: data.order,
+  };
 
   try {
     await localRequest('save', {
-      kind: 'post',
+      kind: 'credential',
       id,
-      content: serializePost({ ...data, id }),
+      content: `${JSON.stringify(payload, null, 2)}\n`,
     });
-    editingPostId = id;
+    editingCredentialId = id;
     await loadAll();
-    const saved = posts.find((post) => post.id === id);
-    if (saved) openPost(saved);
+    const saved = credentials.find((credential) => credential.id === id);
+    if (saved) openCredential(saved);
     toast('Saved to disk — commit with Git when ready');
   } catch (error) {
     toast(`Save failed: ${errorMessage(error)}`, true);
@@ -722,15 +777,20 @@ async function saveProfile(): Promise<void> {
 
   const socials = (siteData.socials ?? []).map((social) => ({ ...social }));
   const setSocial = (key: SocialKey, label: string, href: string) => {
-    const existing = socials.find((social) => social.key === key);
-    if (existing) {
-      existing.href = href;
+    const index = socials.findIndex((social) => social.key === key);
+    if (!href) {
+      if (index !== -1) socials.splice(index, 1);
+      return;
+    }
+    if (index !== -1) {
+      socials[index].href = href;
     } else {
       socials.push({ key, label, href });
     }
   };
   setSocial('github', 'GitHub', draft.github);
   setSocial('linkedin', 'LinkedIn', draft.linkedin);
+  setSocial('hackerrank', 'HackerRank', draft.hackerrank);
   setSocial('mail', 'Email', `mailto:${draft.email}`);
 
   const next: SiteData = {
@@ -776,18 +836,52 @@ async function deleteProject(): Promise<void> {
   }
 }
 
-async function deletePost(): Promise<void> {
-  if (!editingPostId) return;
-  const post = posts.find((item) => item.id === editingPostId);
-  if (!post) return;
-  if (!confirm(`Delete ${WRITING_DIR}/${post.id}.md?`)) return;
+async function deleteCredential(): Promise<void> {
+  if (!editingCredentialId) return;
+  const credential = credentials.find((item) => item.id === editingCredentialId);
+  if (!credential) return;
+  if (!confirm(`Delete ${CREDENTIALS_DIR}/${credential.id}.json?`)) return;
 
   try {
-    await localRequest('delete', { kind: 'post', id: post.id });
-    editingPostId = null;
-    postForm.hidden = true;
+    await localRequest('delete', { kind: 'credential', id: credential.id });
+    editingCredentialId = null;
+    credentialForm.hidden = true;
     await loadAll();
-    toast('Post deleted');
+    toast('Credential deleted');
+  } catch (error) {
+    toast(`Delete failed: ${errorMessage(error)}`, true);
+  }
+}
+
+function fileInfo(file: string): { kind: 'upload' | 'document'; name: string } | null {
+  const pathname = new URL(file, window.location.origin).pathname;
+  const match = pathname.match(/^\/(images|documents)\/uploads\/([^/]+)$/);
+  if (!match) return null;
+  return {
+    kind: match[1] === 'documents' ? 'document' : 'upload',
+    name: decodeURIComponent(match[2]),
+  };
+}
+
+async function deleteCredentialFile(file: string): Promise<void> {
+  const info = fileInfo(file);
+  if (!info) {
+    setField(credentialForm, 'file', '');
+    renderCredentialFile();
+    return;
+  }
+  if (!confirm(`Delete ${file}?`)) return;
+
+  try {
+    await localRequest('delete', { kind: info.kind, id: info.name });
+    if (info.kind === 'document') {
+      documents = documents.filter((document) => document.name !== info.name);
+    } else {
+      uploads = uploads.filter((upload) => upload.name !== info.name);
+    }
+    setField(credentialForm, 'file', '');
+    renderCredentialFile();
+    toast('File deleted');
   } catch (error) {
     toast(`Delete failed: ${errorMessage(error)}`, true);
   }
@@ -833,19 +927,82 @@ async function uploadFiles(files: FileList | File[]): Promise<void> {
   }
 }
 
+async function uploadCredentialFile(file: File): Promise<void> {
+  const dot = file.name.lastIndexOf('.');
+  const givenExt = dot > 0 ? file.name.slice(dot).toLowerCase() : '';
+  const isPdf = file.type === 'application/pdf' || givenExt === '.pdf';
+  const imageExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg'];
+  let ext = givenExt;
+
+  if (isPdf) {
+    ext = '.pdf';
+  } else if (!imageExts.includes(ext)) {
+    ext =
+      file.type === 'image/png'
+        ? '.png'
+        : file.type === 'image/jpeg'
+          ? '.jpg'
+          : file.type === 'image/webp'
+            ? '.webp'
+            : file.type === 'image/gif'
+              ? '.gif'
+              : file.type === 'image/avif'
+                ? '.avif'
+                : file.type === 'image/svg+xml'
+                  ? '.svg'
+                  : '';
+  }
+
+  if (!isPdf && !ext) {
+    toast('Choose an image or PDF file', true);
+    return;
+  }
+
+  const base =
+    slugify(dot > 0 ? file.name.slice(0, dot) : file.name) || 'certificate';
+  const bucket = isPdf ? documents : uploads;
+  let name = `${base}${ext}`;
+  let n = 2;
+  while (bucket.some((item) => item.name === name)) {
+    name = `${base}-${n++}${ext}`;
+  }
+
+  credentialUploadStatus.textContent = 'Uploading…';
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await localRequest<{ url: string }>('upload', {
+      kind: isPdf ? 'document' : 'image',
+      name,
+      data: encodeBase64(bytes),
+    });
+    bucket.push({ name, url: result.url });
+    setField(credentialForm, 'file', result.url);
+    renderCredentialFile();
+    credentialUploadStatus.textContent = `Uploaded ${name}`;
+    toast(`Saved ${isPdf ? DOCUMENTS_DIR : UPLOADS_DIR}/${name} to disk`);
+  } catch (error) {
+    credentialUploadStatus.textContent = '';
+    toast(`Upload failed: ${errorMessage(error)}`, true);
+  }
+}
+
 async function loadAll(): Promise<void> {
   const data = await localRequest<ContentResponse>('content');
   projects = parseProjects(data.projects);
-  posts = parsePosts(data.posts);
+  credentials = parseCredentials(data.credentials);
   uploads = data.uploads.map((upload) => ({
     name: upload.name,
     url: upload.url,
+  }));
+  documents = data.documents.map((document) => ({
+    name: document.name,
+    url: document.url,
   }));
   siteData = JSON.parse(data.site) as SiteData;
 
   renderProfile();
   renderProjects();
-  renderPosts();
+  renderCredentials();
   renderUploads();
 }
 
@@ -870,7 +1027,7 @@ refreshBtn.addEventListener('click', async () => {
 });
 
 document.querySelector('#new-project')?.addEventListener('click', newProject);
-document.querySelector('#new-post')?.addEventListener('click', newPost);
+document.querySelector('#new-credential')?.addEventListener('click', newCredential);
 profileForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void saveProfile();
@@ -880,21 +1037,26 @@ projectForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void saveProject();
 });
-postForm.addEventListener('submit', (event) => {
+credentialForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  void savePost();
+  void saveCredential();
 });
 document.querySelector('#delete-project')?.addEventListener('click', () => void deleteProject());
-document.querySelector('#delete-post')?.addEventListener('click', () => void deletePost());
+document.querySelector('#delete-credential')?.addEventListener('click', () => void deleteCredential());
 document.querySelector('[data-cancel-project]')?.addEventListener('click', () => {
   editingProjectId = null;
   projectForm.hidden = true;
   renderProjects();
 });
-document.querySelector('[data-cancel-post]')?.addEventListener('click', () => {
-  editingPostId = null;
-  postForm.hidden = true;
-  renderPosts();
+document.querySelector('[data-cancel-credential]')?.addEventListener('click', () => {
+  editingCredentialId = null;
+  credentialForm.hidden = true;
+  renderCredentials();
+});
+credentialUploadInput.addEventListener('change', () => {
+  const file = credentialUploadInput.files?.[0];
+  if (file) void uploadCredentialFile(file);
+  credentialUploadInput.value = '';
 });
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('.tab')) {
@@ -931,7 +1093,7 @@ async function init(): Promise<void> {
     connectionEl.textContent = 'Editing local files';
     localBar.hidden = false;
     workspace.hidden = false;
-  } catch {
+  } catch (error) {
     localError.hidden = false;
     connectionEl.textContent = 'Local editor unavailable';
   }

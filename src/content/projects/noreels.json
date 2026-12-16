@@ -1,0 +1,9 @@
+{
+  "title": "NoReels",
+  "year": 2024,
+  "category": "Browser tool",
+  "href": "#",
+  "description": "A lightweight JavaScript tool that disables Instagram Reels scrolling to reduce doomscrolling with a minimal code footprint.",
+  "colors": ["#da77f2", "#862e9c"],
+  "order": 3
+}

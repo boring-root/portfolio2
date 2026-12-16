@@ -208,7 +208,14 @@ const year = new Date().getFullYear();
 
   @media (max-width: 480px) {
     .footer-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .footer-col,
+    .subscribe-col {
+      min-width: 0;
+    }
+    .subscribe input {
+      width: 0;
     }
     .subscribe-col {
       grid-column: auto;

@@ -1,0 +1,9 @@
+{
+  "title": "AdList",
+  "year": 2025,
+  "category": "Full-stack",
+  "href": "#",
+  "description": "A classified marketplace with secure authentication, database-backed listings, product browsing, and seller contact flows.",
+  "colors": ["#ffd43b", "#e67700"],
+  "order": 2
+}

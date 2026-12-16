@@ -1,53 +1,44 @@
 {
-  "name": "Joel",
-  "role": "Software Engineer",
-  "location": "Kochi",
-  "tagline": "I build thoughtful things for the web.",
-  "description": "A developer portfolio template — placeholder content, ready to make your own.",
+  "name": "Joyal J Kallarackal",
+  "role": "Python Developer",
+  "location": "Kochi, Kerala",
+  "tagline": "MCA graduate building full-stack Python and Django applications.",
+  "description": "Joyal J Kallarackal is an MCA graduate and Python/Django developer in Kochi, Kerala, building full-stack web applications, REST APIs, and database-driven tools.",
   "email": "kallarackaljoyalj@gmail.com",
-  "url": "https://example.com",
-  "footerNote": "© [Your Name]. Built with Astro.",
+  "url": "https://joyal2portfolio.netlify.app",
+  "footerNote": "© Joyal J Kallarackal. Built with Astro.",
   "socials": [
     {
       "key": "github",
       "label": "GitHub",
-      "href": "https://github.com"
+      "href": "https://github.com/2ScaryMonster"
     },
     {
-      "key": "linkedin",
-      "label": "LinkedIn",
-      "href": "https://linkedin.com"
+      "key": "hackerrank",
+      "label": "HackerRank",
+      "href": "https://www.hackerrank.com/profile/kallarackaljoya1"
     },
     {
       "key": "mail",
       "label": "Email",
       "href": "mailto:kallarackaljoyalj@gmail.com"
-    },
-    {
-      "key": "rss",
-      "label": "RSS",
-      "href": "/rss.xml"
     }
   ],
   "about": {
-    "heading": "Pushing pixels (non-derogatory).",
-    "intro": "My name is <strong>{{name}}</strong>. I design and build digital interfaces — mostly for the web, and often involving design systems. I like making tidy work of messes, deleting code, and building software that looks and functions well.",
+    "heading": "A little about me.",
+    "intro": "I'm <strong>{{name}}</strong>, an MCA graduate from {{location}}. I build web apps with Python and Django — usually the kind where a database, an API, and a frontend all have to work together. I'm still early in my career, and that's fine by me. I'd rather keep learning and ship useful things than pretend I know it all.",
     "sections": [
       {
         "heading": "What I do",
-        "body": "I currently work as a {{roleLower}}, where I spend my days exploring problems, evaluating solutions, and building things — the build in turn informing even more design decisions. I enjoy doing a little bit of everything: from the first sketch to the last commit.\n\nI've worked under titles like \"Product Engineer\", \"UX Engineer\", and more recently \"Design Engineer\". The names and tools change, but the work stays remarkably constant."
+        "body": "Most of what I know comes from building things: a Django trip planner, a stock-trading simulator, a classified marketplace, and a small browser tool. I've designed SQL schemas, built REST APIs, and connected them to plain HTML, CSS, and JavaScript. I know the fundamentals — data structures, OOP, DBMS — and I use Git and GitHub every day.\n\nI still look things up constantly. That's part of the job, and I've stopped treating it as a weakness."
       },
       {
-        "heading": "How I got here",
-        "body": "I've been designing and coding for the web since around 2007, when my favorite website shut down without warning. I wanted the replacement to look nicer, so I spent evenings learning CSS. This was before flexbox, and it was tedious — and I loved it.\n\nI owe my career to the fact that the web, unlike most platforms, lets anyone right-click and \"view source\". Peeking under the hood still feels like a superpower. <em>This site is a small homage to that.</em>"
+        "heading": "School",
+        "body": "I did my MCA at FISAT under KTU (2024–2026) and finished with a 7.08 CGPA. Before that, I did my BCA at YMBC under MG University (2021–2024) with a 6.6. School gave me the basics; the projects are where things started to click."
       },
       {
-        "heading": "Where I am",
-        "body": "I'm based in {{location}}. I'd like to spend the rest of my life in places where I can bike, walk, and take a train wherever I need to go."
-      },
-      {
-        "heading": "Off the clock",
-        "body": "Away from screens I like to read, take long walks, and collect very large houseplants. I'm slowly learning to make things with my hands that don't require a keyboard."
+        "heading": "Outside work",
+        "body": "I helped coordinate Robo War, an inter-college robotics competition. Mostly that meant planning, chasing confirmations, and making sure the event actually happened. I also built NoReels, a small browser tool that stops Instagram Reels from scrolling, because I was tired of losing time to it.\n\nRight now I'm working through a couple of Udemy courses on Python and machine learning, slowly but consistently. I'm looking for a first Python Developer role where I can learn from people who've been doing this longer than I have."
       }
     ]
   }

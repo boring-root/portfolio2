@@ -17,14 +17,18 @@ const projects = defineCollection({
   }),
 });
 
-const writing = defineCollection({
-  loader: glob({ base: './src/content/writing', pattern: '**/*.md' }),
+const credentials = defineCollection({
+  loader: glob({ base: './src/content/credentials', pattern: '**/*.json' }),
   schema: z.object({
     title: z.string(),
-    date: z.coerce.date(),
-    category: z.string(),
-    excerpt: z.string(),
+    kind: z.enum(['certificate', 'qualification']),
+    issuer: z.string(),
+    year: z.number().int(),
+    description: z.string().default(''),
+    credentialUrl: z.string().default(''),
+    file: z.string().default(''),
+    order: z.number().int().default(0),
   }),
 });
 
-export const collections = { projects, writing };
+export const collections = { projects, credentials };
