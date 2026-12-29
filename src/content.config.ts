@@ -13,6 +13,8 @@ const projects = defineCollection({
     href: z.string().default('#'),
     description: z.string(),
     colors: z.tuple([hex, hex]),
+    image: z.string().default(''),
+    tech: z.array(z.string()).default([]),
     order: z.number().int(),
   }),
 });

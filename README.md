@@ -63,7 +63,8 @@ global leaderboard additionally needs the Netlify Function (`netlify/functions/`
 game still plays and the scoreboard degrades gracefully.
 
 The profile, About page, projects, and credentials are populated from Joyal J
-Kallarackal's resume. Project source links are still marked `#` until they are supplied. See
+Kallarackal's resume. RouteMap links to its live demo; the remaining project links are still
+marked `#` until source/demo links are supplied. See
 [Content management](#11-content-management) and
 [Known limitations](#21-known-limitations-and-roadmap).
 
@@ -77,7 +78,8 @@ Kallarackal's resume. Project source links are still marked `#` until they are s
 - Warm-neutral palette with a full light and dark ramp.
 - Fluid typography and spacing via `clamp()` (no media-query stepping for sizes).
 - "Dot-leader" lists for projects (title, leader dots, year + category).
-- Hover preview cards on project lists that follow the pointer (fine pointers only).
+- Hover preview cards on project lists that follow the pointer (fine pointers only), with
+  an optional screenshot, short description, and tech tags.
 - Accessible, underlined links that thicken/bold on hover; visible keyboard focus rings.
 - Light/dark toggle with a View-Transitions clip-path ripple (graceful fallback).
 - Draggable sticker easter egg with a "shoo" button.
@@ -223,7 +225,8 @@ portfolio2/
 │   ├── documents/
 │   │   └── uploads/                # PDFs uploaded through the local admin
 │   ├── images/
-│   │   └── uploads/                # Images uploaded through the local admin
+│   │   └── uploads/
+│   │       └── routemap-preview.webp # RouteMap hover preview screenshot
 │   └── favicon.svg                 # Static, copied to dist/ as-is
 ├── scripts/
 │   ├── admin-dev-server.mjs        # Dev-only Vite middleware for local file saves
@@ -547,6 +550,8 @@ interface DotEntry {
   href: string;
   description?: string;
   colors?: [string, string];  // gradient start/end for the preview card
+  image?: string;             // optional full-bleed preview image
+  tech?: string[];            // optional short tech tags
 }
 ```
 
@@ -565,7 +570,8 @@ interface DotEntry {
   and `.row-tag` (mono category).
 - On hover, non-hovered rows dim to 40% opacity (via `:has()`); the hovered title bolds.
 - With `preview`, a fixed-position card follows the cursor on `(hover: hover) and
-  (pointer: fine)` devices. It shows category, year, title, and a gradient built from the
+  (pointer: fine)` devices. It shows category, year, title, description, optional tech
+  tags, and either a full-bleed `image` (loaded on hover) or a gradient built from the
   entry's `colors`, clamped to the viewport edges. On touch/coarse pointers it is hidden.
 - On narrow screens the layout wraps and the dotted leader is hidden.
 
@@ -752,15 +758,19 @@ One JSON file per project, validated by the `projects` collection in
   category: string;
   href: string;              // "#" for a placeholder, or a full URL
   description: string;
-  colors: [string, string];  // exactly two hex colors for the hover preview
+  colors: [string, string];  // exactly two hex colors for the hover preview fallback
+  image?: string;            // optional preview image, e.g. "/images/uploads/…"
+  tech?: string[];           // optional short tech stack tags
   order: number;             // lower numbers appear first
 }
 ```
 
-The current projects are `routemap.json` (RouteMap, 2026), `mockstock.json` (MockStock,
-2025), `adlist.json` (AdList, 2025), and `noreels.json` (NoReels, 2024). Their `href`
-values are `#` until public source/demo links are available. The home page shows the first
-6 by `order`; `/projects/` shows all. `colors` drives only the hover-preview gradient.
+The current projects are `routemap.json` (RouteMap, 2026; live demo at
+`https://routemap-app.netlify.app`, with a screenshot and tech tags), `mockstock.json`
+(MockStock, 2025), `adlist.json` (AdList, 2025), and `noreels.json` (NoReels, 2024).
+MockStock, AdList, and NoReels have `href: "#"` until public links are available. The home
+page shows the first 6 by `order`; `/projects/` shows all. `colors` drives the hover-preview
+fallback gradient when no `image` is set.
 
 **Adding a project:** add a JSON file here with a unique slug filename and set `order`.
 The pages read the collection at build time; no page file is needed.
@@ -826,8 +836,10 @@ database, login, or token.
   and sections. Sections can be added or removed; blank lines in a body become paragraphs.
   The header, footer, home page, About page, and page metadata all read from this file.
 - **Projects tab:** create, edit, and delete JSON entries with title, year, order, category,
-  link, description, and two preview colors. New filenames are slugified from the title;
-  editing a title does not rename an existing file. Order controls the list position.
+  link, description, comma-separated tech stack, two preview colors, and an optional
+  hover-preview image (upload a new file or select an existing upload, then unlink or
+  delete it). New filenames are slugified from the title; editing a title does not rename
+  an existing file. Order controls the list position.
 - **Credentials tab:** create, edit, and delete certificates and qualifications with title,
   issuer, year, order, description, verification URL, and an optional image/PDF upload.
   New filenames are slugified from the title; editing a title does not rename an existing
@@ -1388,9 +1400,10 @@ Gaps / considerations:
 - **Minimal JS**: the client scripts are the theme boot (tiny inline), the theme toggle,
   the demo subscribe form, stickers, the dot-list preview, the game bundle, and the small
   leaderboard fetch/render helper.
-- **Requests**: system fonts, no images (gradients/SVG only), and no third-party browser
-  scripts or direct browser-to-Supabase calls. The browser only fetches the same-origin
-  `/api/leaderboard` JSON; Supabase is contacted server-side by the function.
+- **Requests**: system fonts, a single optimized project hover-preview image (the rest use
+  gradients/SVG), and no third-party browser scripts or direct browser-to-Supabase calls.
+  The browser only fetches the same-origin `/api/leaderboard` JSON; Supabase is contacted
+  server-side by the function.
 - **Leaderboard cost**: the top-10 GET is cached at the edge for 15 seconds
   (`s-maxage=15`, stale-while-revalidate 60s); writes are only on explicit submission.
   Rate limits and validation happen before any database write.
@@ -1600,8 +1613,8 @@ Older browsers without `:has`/`color-mix`/View Transitions will degrade graceful
 Content:
 
 - Profile, About, project, certificate, and qualification copy is based on the resume.
-- RouteMap, MockStock, AdList, and NoReels have no public links yet, so their project rows
-  point to `#`.
+- MockStock, AdList, and NoReels have no public links yet, so their project rows point to
+  `#`.
 - The original `resume.pdf` is intentionally not published because it contains a phone
   number; contact is limited to email, GitHub, and HackerRank for now.
 - MEAN Stack Bootcamp and NPTEL certification years are placeholders until confirmed.

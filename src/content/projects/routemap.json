@@ -2,8 +2,10 @@
   "title": "RouteMap",
   "year": 2026,
   "category": "Django / Maps",
-  "href": "#",
-  "description": "A Django trip-planning app for collecting places, generating road-based routes, and optimizing multi-stop itineraries with Leaflet and OpenStreetMap.",
+  "href": "https://routemap-app.netlify.app",
+  "description": "Django + DRF trip planner with Leaflet/OpenStreetMap, Nominatim place search, saved collections, OSRM multi-stop routing and shortest-order optimization, and per-user auth.",
   "colors": ["#4dabf7", "#1864ab"],
+  "image": "/images/uploads/routemap-preview.webp",
+  "tech": ["Django", "DRF", "Leaflet", "Nominatim", "OSRM", "Supabase"],
   "order": 0
 }

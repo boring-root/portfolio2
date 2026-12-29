@@ -222,6 +222,11 @@ import '../styles/global.css';
                 <textarea name="description" rows="3" required></textarea>
               </label>
 
+              <label>
+                Tech stack
+                <input name="tech" type="text" placeholder="Django, Leaflet, OSRM" autocomplete="off" />
+              </label>
+
               <fieldset class="colors">
                 <legend>Preview colors</legend>
                 <div class="row">
@@ -235,6 +240,28 @@ import '../styles/global.css';
                   </label>
                 </div>
               </fieldset>
+
+              <div class="file-field">
+                <label class="file-field-label" for="project-upload-input">Preview image (optional)</label>
+                <p class="hint">
+                  Shown in the hover preview. Uploads are saved to
+                  <code>public/images/uploads/</code>.
+                </p>
+                <input
+                  id="project-upload-input"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml"
+                />
+                <label class="file-field-label" for="project-image-select">
+                  Or choose an existing upload
+                </label>
+                <select id="project-image-select" aria-label="Existing uploaded images">
+                  <option value="">Choose an image…</option>
+                </select>
+                <input name="image" type="hidden" />
+                <div id="project-current" class="current-file" hidden></div>
+                <p id="project-upload-status" class="hint" aria-live="polite"></p>
+              </div>
 
               <div class="form-actions">
                 <button class="btn btn-primary" type="submit">Save project</button>
@@ -687,6 +714,14 @@ import '../styles/global.css';
 
   .current-file a {
     overflow-wrap: anywhere;
+  }
+
+  .current-file img {
+    width: 72px;
+    height: 48px;
+    object-fit: cover;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
   }
 
   .section-list {

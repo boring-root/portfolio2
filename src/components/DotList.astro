@@ -6,6 +6,8 @@ export interface DotEntry {
   href: string;
   description?: string;
   colors?: [string, string];
+  image?: string;
+  tech?: string[];
 }
 
 interface Props {
@@ -39,6 +41,9 @@ const uid = Math.random().toString(36).slice(2, 8);
           data-title={preview ? entry.title : undefined}
           data-meta={preview ? entry.meta : undefined}
           data-category={preview ? entry.category : undefined}
+          data-description={preview ? entry.description : undefined}
+          data-image={preview ? entry.image : undefined}
+          data-tech={preview && entry.tech?.length ? entry.tech.join(', ') : undefined}
           data-c1={preview ? entry.colors?.[0] : undefined}
           data-c2={preview ? entry.colors?.[1] : undefined}
         >
@@ -56,11 +61,19 @@ const uid = Math.random().toString(36).slice(2, 8);
 
 {preview && (
   <div class="preview" data-preview-card aria-hidden="true">
-    <div class="preview-top">
-      <span class="preview-category"></span>
-      <span class="preview-year"></span>
+    <img class="preview-image" data-preview-image alt="" loading="eager" decoding="async" />
+    <div class="preview-scrim" aria-hidden="true"></div>
+    <div class="preview-content">
+      <div class="preview-top">
+        <span class="preview-category"></span>
+        <span class="preview-year"></span>
+      </div>
+      <div class="preview-bottom">
+        <span class="preview-title"></span>
+        <p class="preview-description" data-preview-description></p>
+        <p class="preview-tech" data-preview-tech></p>
+      </div>
     </div>
-    <span class="preview-title"></span>
   </div>
 )}
 
@@ -150,13 +163,10 @@ const uid = Math.random().toString(36).slice(2, 8);
     top: 0;
     left: 0;
     z-index: 50;
-    width: min(320px, 40vw);
-    aspect-ratio: 1.5;
+    width: min(360px, 44vw);
+    aspect-ratio: 4 / 3;
     border-radius: var(--radius-l);
-    padding: var(--space-m);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    overflow: hidden;
     color: #fff;
     box-shadow: var(--shadow-l);
     pointer-events: none;
@@ -171,12 +181,56 @@ const uid = Math.random().toString(36).slice(2, 8);
     opacity: 1;
   }
 
+  .preview-image,
+  .preview-scrim {
+    position: absolute;
+    inset: 0;
+  }
+
+  .preview-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity var(--speed-base) var(--ease-out);
+    background: transparent;
+  }
+
+  .preview.has-image .preview-image {
+    opacity: 1;
+  }
+
+  .preview-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.12) 0%,
+      rgba(0, 0, 0, 0.28) 35%,
+      rgba(0, 0, 0, 0.78) 100%
+    );
+  }
+
+  .preview-content {
+    position: relative;
+    height: 100%;
+    padding: var(--space-m);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-s);
+  }
+
   .preview-top {
     display: flex;
     justify-content: space-between;
+    gap: var(--space-s);
     font-family: var(--font-mono);
     font-size: var(--step--1);
-    opacity: 0.85;
+    opacity: 0.9;
+  }
+
+  .preview-bottom {
+    display: grid;
+    gap: 0.35rem;
   }
 
   .preview-title {
@@ -185,6 +239,35 @@ const uid = Math.random().toString(36).slice(2, 8);
     line-height: var(--line-height-tight);
     letter-spacing: var(--tracking-condensed);
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  .preview-description,
+  .preview-tech {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+  }
+
+  .preview-description {
+    opacity: 0.92;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .preview-tech {
+    font-family: var(--font-mono);
+    opacity: 0.84;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preview-description:empty,
+  .preview-tech:empty {
+    display: none;
   }
 
   @media (hover: none), (pointer: coarse) {
@@ -218,6 +301,9 @@ const uid = Math.random().toString(36).slice(2, 8);
     const titleEl = card?.querySelector<HTMLElement>('.preview-title');
     const catEl = card?.querySelector<HTMLElement>('.preview-category');
     const yearEl = card?.querySelector<HTMLElement>('.preview-year');
+    const descEl = card?.querySelector<HTMLElement>('[data-preview-description]');
+    const techEl = card?.querySelector<HTMLElement>('[data-preview-tech]');
+    const imageEl = card?.querySelector<HTMLImageElement>('[data-preview-image]');
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
     if (card && fine) {
@@ -238,8 +324,22 @@ const uid = Math.random().toString(36).slice(2, 8);
           if (titleEl) titleEl.textContent = row.dataset.title ?? '';
           if (catEl) catEl.textContent = row.dataset.category ?? '';
           if (yearEl) yearEl.textContent = row.dataset.meta ?? '';
+          if (descEl) descEl.textContent = row.dataset.description ?? '';
+          if (techEl) techEl.textContent = row.dataset.tech ?? '';
           card.style.setProperty('--c1', row.dataset.c1 ?? '#444');
           card.style.setProperty('--c2', row.dataset.c2 ?? '#111');
+          card.classList.remove('has-image');
+          if (imageEl) {
+            const image = row.dataset.image ?? '';
+            imageEl.removeAttribute('src');
+            if (image) {
+              imageEl.onload = () => {
+                if (row.dataset.image === image) card.classList.add('has-image');
+              };
+              imageEl.onerror = () => card.classList.remove('has-image');
+              imageEl.src = image;
+            }
+          }
           move(e.clientX, e.clientY);
           card.classList.add('is-active');
         });

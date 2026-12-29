@@ -6,6 +6,8 @@ interface Project {
   href: string;
   description: string;
   colors: [string, string];
+  image: string;
+  tech: string[];
   order: number;
 }
 
@@ -122,6 +124,10 @@ const dropzone = document.querySelector<HTMLElement>('#dropzone')!;
 const credentialUploadInput = document.querySelector<HTMLInputElement>('#credential-upload-input')!;
 const credentialUploadStatus = document.querySelector<HTMLElement>('#credential-upload-status')!;
 const credentialCurrent = document.querySelector<HTMLElement>('#credential-current')!;
+const projectUploadInput = document.querySelector<HTMLInputElement>('#project-upload-input')!;
+const projectUploadStatus = document.querySelector<HTMLElement>('#project-upload-status')!;
+const projectCurrent = document.querySelector<HTMLElement>('#project-current')!;
+const projectImageSelect = document.querySelector<HTMLSelectElement>('#project-image-select')!;
 
 let projects: Project[] = [];
 let credentials: Credential[] = [];
@@ -225,7 +231,14 @@ function parseProjects(entries: { id: string; text: string }[]): Project[] {
   const parsed = entries.map(({ id, text }) => {
     try {
       const data = JSON.parse(text) as Omit<Project, 'id'>;
-      return { id, ...data };
+      return {
+        id,
+        ...data,
+        image: typeof data.image === 'string' ? data.image : '',
+        tech: Array.isArray(data.tech)
+          ? data.tech.filter((item): item is string => typeof item === 'string')
+          : [],
+      };
     } catch {
       return null;
     }
@@ -382,8 +395,11 @@ function openProject(project: Project): void {
   setField(projectForm, 'category', project.category);
   setField(projectForm, 'href', project.href);
   setField(projectForm, 'description', project.description);
+  setField(projectForm, 'tech', project.tech.join(', '));
   setField(projectForm, 'color1', project.colors[0]);
   setField(projectForm, 'color2', project.colors[1]);
+  setField(projectForm, 'image', project.image);
+  renderProjectImage();
   projectForm.hidden = false;
   renderProjects();
   projectForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -398,6 +414,9 @@ function newProject(): void {
   setField(projectForm, 'year', String(new Date().getFullYear()));
   setField(projectForm, 'order', String(nextOrder));
   setField(projectForm, 'href', '#');
+  setField(projectForm, 'tech', '');
+  setField(projectForm, 'image', '');
+  renderProjectImage();
   setField(projectForm, 'color1', '#6ea8fe');
   setField(projectForm, 'color2', '#3b5bdb');
   projectForm.hidden = false;
@@ -409,12 +428,25 @@ function isImageFile(file: string): boolean {
   return /\.(png|jpe?g|gif|webp|avif|svg)(?:\?|$)/i.test(file);
 }
 
-function renderCredentialFile(): void {
-  const file = getField(credentialForm, 'file').trim();
-  credentialCurrent.replaceChildren();
-  credentialUploadStatus.textContent = '';
-  credentialCurrent.hidden = !file;
+function renderFileReference(
+  form: HTMLFormElement,
+  current: HTMLElement,
+  field: string,
+  onDelete: (file: string) => Promise<void>,
+  render: () => void,
+  showThumbnail = false,
+): void {
+  const file = getField(form, field).trim();
+  current.replaceChildren();
+  current.hidden = !file;
   if (!file) return;
+
+  if (showThumbnail && isImageFile(file)) {
+    const thumb = document.createElement('img');
+    thumb.src = file;
+    thumb.alt = '';
+    current.append(thumb);
+  }
 
   const link = document.createElement('a');
   link.href = file;
@@ -427,17 +459,46 @@ function renderCredentialFile(): void {
   clear.className = 'btn small';
   clear.textContent = 'Remove reference';
   clear.addEventListener('click', () => {
-    setField(credentialForm, 'file', '');
-    renderCredentialFile();
+    setField(form, field, '');
+    render();
   });
 
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'btn btn-danger small';
   remove.textContent = 'Delete file';
-  remove.addEventListener('click', () => void deleteCredentialFile(file));
+  remove.addEventListener('click', () => void onDelete(file));
 
-  credentialCurrent.append(link, clear, remove);
+  current.append(link, clear, remove);
+}
+
+function renderCredentialFile(): void {
+  credentialUploadStatus.textContent = '';
+  renderFileReference(
+    credentialForm,
+    credentialCurrent,
+    'file',
+    deleteCredentialFile,
+    renderCredentialFile,
+  );
+}
+
+function renderProjectImage(): void {
+  const file = getField(projectForm, 'image').trim();
+  projectUploadStatus.textContent = '';
+  projectImageSelect.replaceChildren(new Option('Choose an image…', ''));
+  for (const upload of uploads) {
+    projectImageSelect.add(new Option(upload.name, `/images/uploads/${upload.name}`));
+  }
+  projectImageSelect.value = file;
+  renderFileReference(
+    projectForm,
+    projectCurrent,
+    'image',
+    deleteProjectImage,
+    renderProjectImage,
+    true,
+  );
 }
 
 function openCredential(credential: Credential): void {
@@ -645,6 +706,17 @@ function readProjectForm(): Project | null {
     return null;
   }
 
+  const image = getField(projectForm, 'image').trim();
+  if (image && !image.startsWith('/') && !isHttpUrl(image)) {
+    toast('Preview image must be a site path or full http(s) URL', true);
+    return null;
+  }
+
+  const tech = getField(projectForm, 'tech')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
   return {
     id: editingProjectId ?? '',
     title,
@@ -653,6 +725,8 @@ function readProjectForm(): Project | null {
     href: getField(projectForm, 'href').trim() || '#',
     description,
     colors: [getField(projectForm, 'color1'), getField(projectForm, 'color2')],
+    image,
+    tech,
     order,
   };
 }
@@ -713,6 +787,8 @@ async function saveProject(): Promise<void> {
     href: data.href,
     description: data.description,
     colors: data.colors,
+    image: data.image,
+    tech: data.tech,
     order: data.order,
   };
 
@@ -863,11 +939,16 @@ function fileInfo(file: string): { kind: 'upload' | 'document'; name: string } |
   };
 }
 
-async function deleteCredentialFile(file: string): Promise<void> {
+async function deleteReferencedFile(
+  file: string,
+  form: HTMLFormElement,
+  field: string,
+  render: () => void,
+): Promise<void> {
   const info = fileInfo(file);
   if (!info) {
-    setField(credentialForm, 'file', '');
-    renderCredentialFile();
+    setField(form, field, '');
+    render();
     return;
   }
   if (!confirm(`Delete ${file}?`)) return;
@@ -879,12 +960,20 @@ async function deleteCredentialFile(file: string): Promise<void> {
     } else {
       uploads = uploads.filter((upload) => upload.name !== info.name);
     }
-    setField(credentialForm, 'file', '');
-    renderCredentialFile();
+    setField(form, field, '');
+    render();
     toast('File deleted');
   } catch (error) {
     toast(`Delete failed: ${errorMessage(error)}`, true);
   }
+}
+
+async function deleteCredentialFile(file: string): Promise<void> {
+  await deleteReferencedFile(file, credentialForm, 'file', renderCredentialFile);
+}
+
+async function deleteProjectImage(file: string): Promise<void> {
+  await deleteReferencedFile(file, projectForm, 'image', renderProjectImage);
 }
 
 async function uploadFiles(files: FileList | File[]): Promise<void> {
@@ -986,6 +1075,58 @@ async function uploadCredentialFile(file: File): Promise<void> {
   }
 }
 
+async function uploadProjectImage(file: File): Promise<void> {
+  const dot = file.name.lastIndexOf('.');
+  const imageExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg'];
+  let ext = dot > 0 ? file.name.slice(dot).toLowerCase() : '';
+  if (!imageExts.includes(ext)) {
+    ext =
+      file.type === 'image/png'
+        ? '.png'
+        : file.type === 'image/jpeg'
+          ? '.jpg'
+          : file.type === 'image/webp'
+            ? '.webp'
+            : file.type === 'image/gif'
+              ? '.gif'
+              : file.type === 'image/avif'
+                ? '.avif'
+                : file.type === 'image/svg+xml'
+                  ? '.svg'
+                  : '';
+  }
+
+  if (!ext) {
+    toast('Choose an image file', true);
+    return;
+  }
+
+  const base = slugify(dot > 0 ? file.name.slice(0, dot) : file.name) || 'preview';
+  let name = `${base}${ext}`;
+  let n = 2;
+  while (uploads.some((upload) => upload.name === name)) {
+    name = `${base}-${n++}${ext}`;
+  }
+
+  projectUploadStatus.textContent = 'Uploading…';
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await localRequest<{ url: string }>('upload', {
+      kind: 'image',
+      name,
+      data: encodeBase64(bytes),
+    });
+    uploads.push({ name, url: result.url });
+    setField(projectForm, 'image', result.url);
+    renderProjectImage();
+    projectUploadStatus.textContent = `Uploaded ${name}`;
+    toast(`Saved ${UPLOADS_DIR}/${name} to disk`);
+  } catch (error) {
+    projectUploadStatus.textContent = '';
+    toast(`Upload failed: ${errorMessage(error)}`, true);
+  }
+}
+
 async function loadAll(): Promise<void> {
   const data = await localRequest<ContentResponse>('content');
   projects = parseProjects(data.projects);
@@ -1004,6 +1145,7 @@ async function loadAll(): Promise<void> {
   renderProjects();
   renderCredentials();
   renderUploads();
+  if (!projectForm.hidden) renderProjectImage();
 }
 
 function selectTab(name: string): void {
@@ -1057,6 +1199,18 @@ credentialUploadInput.addEventListener('change', () => {
   const file = credentialUploadInput.files?.[0];
   if (file) void uploadCredentialFile(file);
   credentialUploadInput.value = '';
+});
+projectUploadInput.addEventListener('change', () => {
+  const file = projectUploadInput.files?.[0];
+  if (file) void uploadProjectImage(file);
+  projectUploadInput.value = '';
+});
+projectImageSelect.addEventListener('change', () => {
+  setField(projectForm, 'image', projectImageSelect.value);
+  renderProjectImage();
+  if (projectImageSelect.value) {
+    projectUploadStatus.textContent = `Selected ${projectImageSelect.selectedOptions[0]?.textContent ?? ''}`;
+  }
 });
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('.tab')) {
