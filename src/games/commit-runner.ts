@@ -10,6 +10,11 @@
 
 export type GameState = 'running' | 'over';
 
+export interface RunResult {
+  score: number;
+  durationMs: number;
+}
+
 export interface CommitRunnerOptions {
   /** Element that receives pointer input (the game panel). */
   container: HTMLElement;
@@ -21,6 +26,8 @@ export interface CommitRunnerOptions {
   onScore?: (score: number, best: number) => void;
   /** Called when the run state changes (start / game over). */
   onStateChange?: (state: GameState, score: number, best: number) => void;
+  /** Called once when a run ends, before onStateChange('over'). */
+  onRunEnd?: (result: RunResult) => void;
 }
 
 export interface CommitRunnerHandle {
@@ -289,6 +296,7 @@ export function initCommitRunner(
       best = score;
       saveBest(best);
     }
+    opts.onRunEnd?.({ score, durationMs: Math.round(runElapsed * 1000) });
     emitScore();
     emitState();
   }
@@ -724,7 +732,14 @@ export function initCommitRunner(
   // ----- Input -----
   const onPointerDown = (e: PointerEvent) => {
     const target = e.target as HTMLElement | null;
-    if (target && target.closest('a, button')) return;
+    if (
+      target &&
+      target.closest(
+        'a, button, input, textarea, select, label, form, [data-game-ui]'
+      )
+    ) {
+      return;
+    }
     opts.container.focus({ preventScroll: true });
     if (phase === 'over') restart();
     else jump();
@@ -739,9 +754,8 @@ export function initCommitRunner(
     const ae = document.activeElement as HTMLElement | null;
     if (
       ae &&
-      (ae.tagName === 'INPUT' ||
-        ae.tagName === 'TEXTAREA' ||
-        ae.isContentEditable)
+      (ae.isContentEditable ||
+        ae.closest('input, textarea, select, button, a, [contenteditable="true"]'))
     ) {
       return;
     }

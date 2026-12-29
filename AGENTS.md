@@ -21,17 +21,19 @@ it — prose, code snippets, tables, and the project-structure tree.
 | Node/requirements | §4 Requirements and Node version |
 | `package.json` scripts | §6 Scripts reference |
 | Files, folders, entry points | §7 Project structure |
-| Astro/TS config, `.gitignore`, `public/` | §8 Configuration |
-| Routes, pages | §9 Pages and routing |
+| Astro/TS config, `.gitignore`, `.env.example`, `public/` | §8 Configuration |
+| `netlify.toml`, `netlify/functions/`, `supabase/migrations/` | §3 Tech stack + §8 Configuration + §14 global leaderboard + §18 Deployment |
+| Leaderboard client helper or UI (`src/scripts/leaderboard.ts`, `Leaderboard.astro`, game-over form) | §10 Layouts and components + §14 Commit Runner + §15–§16 |
+| Routes, pages, `/api/leaderboard` | §9 Pages and routing + §18 Deployment |
 | Components and layouts | §10 Layouts and components |
 | Content, data files, credentials | §11 Content management |
 | Admin editor (`/admin/`), content schemas | §11 Admin UI + §3 Tech stack |
 | Tokens, typography, spacing, colors | §12 Design system |
 | Breakpoints, mobile/touch behavior | §12 Responsive breakpoints + §10 components |
 | Theme behavior, persistence, ripple | §13 Theming (light / dark) |
-| Game rules, controls, tuning, HUD | §14 Commit Runner (deep dive) |
+| Game rules, controls, tuning, HUD, scoreboard behavior | §14 Commit Runner (deep dive) |
 | A11y, performance, SEO | §15–§17 |
-| Hosting/deploy, browser support, FAQ | §18–§20 |
+| Hosting/deploy, Supabase/Netlify env setup, browser support, FAQ | §18–§20 |
 | New limitations or follow-ups | §21 Known limitations and roadmap |
 | Build/test tooling or repo conventions | §22 Keeping docs in sync |
 

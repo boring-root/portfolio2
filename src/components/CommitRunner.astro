@@ -46,15 +46,67 @@ const { label = 'Commit Runner' } = Astro.props;
   </button>
 
   <div class="game-over" data-game-over hidden>
-    <div class="game-over-card">
-      <p class="game-over-title">Run over</p>
-      <p class="game-over-scores">
-        <span>Score<strong data-over-score>0</strong></span>
-        <span>Best<strong data-over-best>0</strong></span>
-      </p>
-      <button class="game-over-btn" data-game-restart type="button">
-        Play again
-      </button>
+    <div class="game-over-card" data-game-ui>
+      <div class="game-over-main">
+        <p class="game-over-title">Run over</p>
+        <p class="game-over-scores">
+          <span>Score<strong data-over-score>0</strong></span>
+          <span>Best<strong data-over-best>0</strong></span>
+        </p>
+        <form class="game-over-form" data-leaderboard-form hidden>
+          <label class="visually-hidden" for="commit-runner-name">
+            Display name
+          </label>
+          <input
+            class="game-over-input"
+            id="commit-runner-name"
+            name="name"
+            type="text"
+            maxlength="20"
+            autocomplete="nickname"
+            spellcheck="false"
+            placeholder="Your name"
+            data-leaderboard-name
+            required
+          />
+          <button
+            class="game-over-btn"
+            data-leaderboard-submit
+            type="submit"
+          >
+            Save score
+          </button>
+        </form>
+        <p
+          class="game-over-message"
+          data-leaderboard-message
+          role="status"
+          aria-live="polite"
+        ></p>
+        <button
+          class="game-over-btn game-over-btn--secondary"
+          data-game-restart
+          type="button"
+        >
+          Play again
+        </button>
+      </div>
+      <div class="game-over-board">
+        <p class="game-over-board-title">Global top scores</p>
+        <ol
+          class="game-over-list"
+          data-game-leaderboard
+          aria-label="Global Commit Runner high scores"
+        ></ol>
+        <p
+          class="game-over-board-status"
+          data-game-leaderboard-status
+          role="status"
+          aria-live="polite"
+        >
+          Loading scores…
+        </p>
+      </div>
     </div>
   </div>
 
@@ -62,7 +114,8 @@ const { label = 'Commit Runner' } = Astro.props;
     Commit Runner: a little developer sprite runs along the ground. Collect gems
     for points and jump over spiky bugs — hitting a bug ends the run. Press
     Space, the Up Arrow, or W to jump. Tap the panel or use the Jump button on
-    touch devices. Press Space or Enter to play again.
+    touch devices. Press Space or Enter to play again. After a run, you can
+    enter a display name to save your score to the global leaderboard.
   </p>
 
   <p class="visually-hidden" role="status" aria-live="polite" data-game-live></p>
@@ -212,9 +265,11 @@ const { label = 'Commit Runner' } = Astro.props;
     position: absolute;
     inset: 0;
     z-index: 5;
-    display: grid;
-    place-items: center;
-    padding: var(--space-m);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: var(--space-s);
+    overflow-y: auto;
     background: color-mix(in srgb, var(--game-bg, #f4f3f1) 55%, transparent);
     backdrop-filter: blur(3px);
     animation: game-over-in 0.25s var(--ease-out);
@@ -231,28 +286,40 @@ const { label = 'Commit Runner' } = Astro.props;
   }
 
   .game-over-card {
-    text-align: center;
-    padding: var(--space-l) var(--space-xl);
+    width: min(100%, 620px);
+    margin-block: auto;
+    padding: var(--space-m) var(--space-l);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--space-m) var(--space-l);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-l);
     background: var(--color-bg);
     box-shadow: var(--shadow-l);
-    max-width: 90%;
+    text-align: left;
+  }
+
+  .game-over-main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-xs);
+    min-width: 0;
   }
 
   .game-over-title {
-    font-size: var(--step-2);
+    font-size: var(--step-1);
     font-weight: var(--weight-bold);
     letter-spacing: var(--tracking-condensed);
   }
 
   .game-over-scores {
     display: flex;
-    justify-content: center;
-    gap: var(--space-xl);
-    margin-block: var(--space-s) var(--space-m);
+    justify-content: flex-start;
+    gap: var(--space-l);
+    margin-block: 0 var(--space-2xs);
     font-family: var(--font-mono);
-    font-size: var(--step--1);
+    font-size: var(--step--2);
     color: var(--color-text-muted);
   }
 
@@ -263,19 +330,62 @@ const { label = 'Commit Runner' } = Astro.props;
   }
 
   .game-over-scores strong {
-    font-size: var(--step-1);
+    font-size: var(--step-0);
     font-variant-numeric: tabular-nums;
     color: var(--color-text);
+  }
+
+  .game-over-form {
+    display: flex;
+    gap: var(--space-xs);
+    min-width: 0;
+  }
+
+  .game-over-form[hidden] {
+    display: none;
+  }
+
+  .game-over-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.45em 0.75em;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    background: var(--color-bg);
+    font-size: var(--step--1);
+    line-height: 1.2;
+  }
+
+  .game-over-input::placeholder {
+    color: var(--color-text-faint);
+  }
+
+  .game-over-input:focus-visible {
+    outline: 3px solid var(--gray-12);
+    outline-offset: 2px;
+  }
+
+  .game-over-message {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+
+  .game-over-message:empty {
+    display: none;
   }
 
   .game-over-btn {
     border: none;
     border-radius: var(--radius-full);
-    padding: var(--space-s) var(--space-l);
+    padding: var(--space-xs) var(--space-m);
     background: var(--gray-12);
     color: var(--gray-1);
     font-weight: var(--weight-bold);
     font-size: var(--step--1);
+    line-height: 1.2;
+    white-space: nowrap;
     transition: transform var(--speed-fast) var(--ease-out);
   }
 
@@ -285,6 +395,105 @@ const { label = 'Commit Runner' } = Astro.props;
 
   .game-over-btn:active {
     transform: scale(0.96);
+  }
+
+  .game-over-btn:disabled {
+    opacity: 0.55;
+    cursor: wait;
+    transform: none;
+  }
+
+  .game-over-btn--secondary {
+    background: transparent;
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+  }
+
+  .game-over-board {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    min-width: 0;
+  }
+
+  .game-over-board-title {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+  }
+
+  .game-over-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .game-over-list :global(.score-row) {
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-xs);
+    padding-block: 0.18em;
+    border-block-end: 1px solid
+      color-mix(in srgb, var(--color-border) 55%, transparent);
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    line-height: 1.35;
+  }
+
+  .game-over-list :global(.score-row:last-child) {
+    border-block-end: 0;
+  }
+
+  .game-over-list :global(.score-rank) {
+    color: var(--color-text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .game-over-list :global(.score-name) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-sans);
+    font-weight: var(--weight-medium);
+    color: var(--color-text);
+  }
+
+  .game-over-list :global(.score-value) {
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+  }
+
+  .game-over-board-status {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+
+  .game-over-board-status[hidden] {
+    display: none;
+  }
+
+  /* Narrow panels: stack the run summary and scoreboard */
+  @media (max-width: 560px) {
+    .game-over-card {
+      grid-template-columns: 1fr;
+      gap: var(--space-s);
+      padding: var(--space-s) var(--space-m);
+    }
+
+    .game-over-scores {
+      gap: var(--space-m);
+    }
+
+    .game-over-board {
+      padding-block-start: var(--space-xs);
+      border-block-start: 1px solid var(--color-border);
+    }
   }
 
   /* Touch: the Space keycap is meaningless, show only "tap to jump" */
@@ -325,21 +534,35 @@ const { label = 'Commit Runner' } = Astro.props;
     }
 
     .game-over {
-      padding: var(--space-s);
+      padding: var(--space-2xs);
     }
 
     .game-over-card {
-      padding: var(--space-m) var(--space-l);
+      padding: var(--space-s);
     }
 
     .game-over-scores {
-      gap: var(--space-l);
+      gap: var(--space-m);
+    }
+
+    .game-over-btn {
+      padding-inline: var(--space-s);
     }
   }
 </style>
 
 <script>
-  import { initCommitRunner } from '../games/commit-runner';
+  import { initCommitRunner, type RunResult } from '../games/commit-runner';
+  import {
+    announceLeaderboardUpdate,
+    fetchLeaderboard,
+    getSavedName,
+    renderScoreRows,
+    sanitizeName,
+    saveName,
+    submitLeaderboardScore,
+    type LeaderboardEntry,
+  } from '../scripts/leaderboard';
 
   const pad = (n: number) => String(Math.max(0, Math.floor(n))).padStart(5, '0');
 
@@ -355,12 +578,58 @@ const { label = 'Commit Runner' } = Astro.props;
   const overBest = panel?.querySelector<HTMLElement>('[data-over-best]');
   const restartBtn = panel?.querySelector<HTMLButtonElement>('[data-game-restart]');
   const live = panel?.querySelector<HTMLElement>('[data-game-live]');
+  const form = panel?.querySelector<HTMLFormElement>('[data-leaderboard-form]');
+  const nameInput = panel?.querySelector<HTMLInputElement>('[data-leaderboard-name]');
+  const submitBtn = panel?.querySelector<HTMLButtonElement>('[data-leaderboard-submit]');
+  const message = panel?.querySelector<HTMLElement>('[data-leaderboard-message]');
+  const boardList = panel?.querySelector<HTMLElement>('[data-game-leaderboard]');
+  const boardStatus = panel?.querySelector<HTMLElement>('[data-game-leaderboard-status]');
+
+  let lastRun: RunResult = { score: 0, durationMs: 0 };
+  let boardRequest = 0;
+
+  const setMessage = (text: string) => {
+    if (message) message.textContent = text;
+  };
+
+  const setBoardStatus = (text: string) => {
+    if (!boardStatus) return;
+    boardStatus.textContent = text;
+    boardStatus.hidden = false;
+  };
+
+  const showBoard = (entries: LeaderboardEntry[]) => {
+    if (!boardList) return;
+    renderScoreRows(boardList, entries, 5);
+    if (entries.length === 0) {
+      setBoardStatus('No scores yet — be the first.');
+    } else if (boardStatus) {
+      boardStatus.hidden = true;
+    }
+  };
+
+  const loadBoard = async () => {
+    const request = ++boardRequest;
+    boardList?.replaceChildren();
+    setBoardStatus('Loading scores…');
+    try {
+      const entries = await fetchLeaderboard();
+      if (request !== boardRequest) return;
+      showBoard(entries);
+    } catch {
+      if (request !== boardRequest) return;
+      setBoardStatus('Global scores are unavailable right now.');
+    }
+  };
 
   if (panel && canvas) {
     const handle = initCommitRunner(canvas, {
       container: panel,
       jumpButton: jumpBtn,
       onFirstJump: () => hint?.classList.add('is-hidden'),
+      onRunEnd: (result) => {
+        lastRun = result;
+      },
       onScore: (score, best) => {
         if (scoreEl) scoreEl.textContent = pad(score);
         if (bestEl) bestEl.textContent = pad(best);
@@ -373,14 +642,59 @@ const { label = 'Commit Runner' } = Astro.props;
         if (state === 'over') {
           if (overScore) overScore.textContent = String(score);
           if (overBest) overBest.textContent = String(best);
+          if (form) form.hidden = lastRun.score <= 0;
+          if (nameInput && lastRun.score > 0) nameInput.value = getSavedName();
+          if (submitBtn) submitBtn.disabled = false;
+          setMessage(lastRun.score > 0 ? '' : 'Collect a gem to post a score.');
           over.hidden = false;
+          loadBoard();
           restartBtn?.focus({ preventScroll: true });
         } else {
+          boardRequest += 1;
           const wasOver = over.hidden === false;
           over.hidden = true;
           if (wasOver) panel.focus({ preventScroll: true });
         }
       },
+    });
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!nameInput || !submitBtn) return;
+
+      const name = sanitizeName(nameInput.value);
+      if (!name) {
+        setMessage('Enter a display name to save your score.');
+        nameInput.focus();
+        return;
+      }
+
+      nameInput.value = name;
+      submitBtn.disabled = true;
+      setMessage('Saving score…');
+
+      try {
+        const result = await submitLeaderboardScore({
+          name,
+          score: lastRun.score,
+          durationMs: lastRun.durationMs,
+        });
+        saveName(name);
+        showBoard(result.entries);
+        announceLeaderboardUpdate(result.entries);
+        if (form) form.hidden = true;
+        setMessage(
+          result.improved
+            ? `Saved — rank #${result.me.rank} with ${result.me.score} points.`
+            : `Your best is already saved: ${result.me.score} points (rank #${result.me.rank}).`
+        );
+        restartBtn?.focus({ preventScroll: true });
+      } catch (error) {
+        setMessage(
+          error instanceof Error ? error.message : 'Could not save score.'
+        );
+        submitBtn.disabled = false;
+      }
     });
 
     restartBtn?.addEventListener('click', (e) => {

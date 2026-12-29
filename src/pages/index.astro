@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import DotList, { type DotEntry } from '../components/DotList.astro';
 import CommitRunner from '../components/CommitRunner.astro';
+import Leaderboard from '../components/Leaderboard.astro';
 import { getCollection } from 'astro:content';
 import { site } from '../data/site';
 import { sortProjects } from '../lib/content';
@@ -26,6 +27,7 @@ const projectEntries: DotEntry[] = projects.slice(0, 6).map((p) => ({
       practical, database-driven tools.
     </h1>
     <CommitRunner label={`${site.name} — Commit Runner`} />
+    <Leaderboard />
   </section>
 
   <section class="home-section" id="projects">

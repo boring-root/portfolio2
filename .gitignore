@@ -11,7 +11,8 @@ yarn-error.log*
 pnpm-debug.log*
 # environment
 .env
-.env.production
+.env.*
+!.env.example
 # macOS
 .DS_Store
 

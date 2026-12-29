@@ -1,0 +1,152 @@
+---
+---
+
+<section
+  class="leaderboard"
+  data-leaderboard
+  aria-labelledby="leaderboard-title"
+>
+  <div class="leaderboard-head">
+    <h2 class="leaderboard-title" id="leaderboard-title">Global top scores</h2>
+    <span class="leaderboard-note">Commit Runner · top 10</span>
+  </div>
+  <ol
+    class="leaderboard-list"
+    data-leaderboard-list
+    aria-label="Global Commit Runner high scores"
+  ></ol>
+  <p
+    class="leaderboard-status"
+    data-leaderboard-status
+    role="status"
+    aria-live="polite"
+  >
+    Loading scores…
+  </p>
+</section>
+
+<style>
+  .leaderboard {
+    margin-block-start: var(--space-l);
+  }
+
+  .leaderboard-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2xs) var(--space-m);
+    padding-block-end: var(--space-s);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .leaderboard-title {
+    font-size: var(--step-1);
+    letter-spacing: var(--tracking-condensed);
+  }
+
+  .leaderboard-note {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .leaderboard-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .leaderboard-list :global(.score-row) {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-s);
+    padding-block: var(--space-xs);
+    border-block-end: 1px solid
+      color-mix(in srgb, var(--color-border) 55%, transparent);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+  }
+
+  .leaderboard-list :global(.score-row:last-child) {
+    border-block-end: 0;
+  }
+
+  .leaderboard-list :global(.score-rank) {
+    color: var(--color-text-faint);
+    font-size: var(--step--2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .leaderboard-list :global(.score-name) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-sans);
+    font-weight: var(--weight-medium);
+  }
+
+  .leaderboard-list :global(.score-value) {
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .leaderboard-status {
+    padding-block-start: var(--space-s);
+    font-family: var(--font-mono);
+    font-size: var(--step--1);
+    color: var(--color-text-muted);
+  }
+
+  .leaderboard-status[hidden] {
+    display: none;
+  }
+</style>
+
+<script>
+  import {
+    LEADERBOARD_UPDATED_EVENT,
+    fetchLeaderboard,
+    renderScoreRows,
+    type LeaderboardEntry,
+  } from '../scripts/leaderboard';
+
+  const root = document.querySelector<HTMLElement>('[data-leaderboard]');
+  const list = root?.querySelector<HTMLElement>('[data-leaderboard-list]');
+  const status = root?.querySelector<HTMLElement>('[data-leaderboard-status]');
+
+  if (root && list && status) {
+    const show = (entries: LeaderboardEntry[]) => {
+      renderScoreRows(list, entries, 10);
+      if (entries.length === 0) {
+        status.textContent = 'No scores yet — play a run to be first.';
+        status.hidden = false;
+      } else {
+        status.textContent = '';
+        status.hidden = true;
+      }
+    };
+
+    const load = async () => {
+      status.hidden = false;
+      status.textContent = 'Loading scores…';
+      try {
+        show(await fetchLeaderboard());
+      } catch {
+        list.replaceChildren();
+        status.hidden = false;
+        status.textContent = 'Global scores are unavailable right now.';
+      }
+    };
+
+    window.addEventListener(LEADERBOARD_UPDATED_EVENT, (event) => {
+      const entries = (event as CustomEvent<LeaderboardEntry[]>).detail;
+      if (Array.isArray(entries)) show(entries);
+    });
+
+    load();
+  }
+</script>
